@@ -1,0 +1,420 @@
+/* global document, window, fetch, location */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (n) => '$ ' + Number(n || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fecha = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
+const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+const main = $('#main');
+let CFG = null;
+
+function toast(msg, err) {
+  const d = document.createElement('div');
+  d.textContent = msg; if (err) d.className = 'err';
+  $('#toast').appendChild(d);
+  setTimeout(() => d.remove(), err ? 7000 : 3500);
+}
+async function api(url, opts = {}) {
+  const res = await fetch(url, {
+    method: opts.method || (opts.body ? 'POST' : 'GET'),
+    headers: opts.body ? { 'Content-Type': 'application/json' } : {},
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
+  return data;
+}
+const tryRun = (fn) => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message, true); } };
+const sucNombre = (id) => (CFG.sucursales.find((s) => s.id === id) || {}).nombre || `Suc. ${id}`;
+const abrir = (url) => window.open(url, '_blank');
+
+// ================= Liquidación semanal =================
+async function vLiquidacion() {
+  main.innerHTML = `
+  <h2>Liquidación semanal</h2>
+  <div class="card"><div class="row">
+    <label>Viernes de pago<input type="date" id="viernes" value="${CFG.viernes}"></label>
+    <button id="calc">Calcular</button>
+    <span class="muted" id="periodo"></span>
+  </div>
+  <p class="muted">Se toman las recargas del sábado anterior al viernes de pago, más las pendientes de semanas anteriores (desde el ${fecha(CFG.config.fecha_inicio)}). Antes de calcular se vuelve a leer la planilla.</p>
+  </div>
+  <div id="res"></div>
+  <h3>Liquidaciones anteriores</h3><div id="hist" class="card"></div>`;
+  $('#calc').onclick = tryRun(calcular);
+  await historial();
+  await calcular();
+}
+async function calcular() {
+  const v = $('#viernes').value;
+  $('#res').innerHTML = '<div class="card">Calculando…</div>';
+  let p;
+  try { p = await api(`/api/liquidaciones/preview?viernes=${v}`); } catch (e) { $('#res').innerHTML = ''; throw e; }
+  $('#periodo').textContent = `Semana: sábado ${fecha(p.desde)} → viernes ${fecha(p.hasta)}`;
+  const avisos = p.avisos.length ? `<div class="avisos"><b>Atención (${p.avisos.length})</b> — estas recargas NO se incluyen hasta resolverlas:
+    <ul>${p.avisos.map((a) => `<li>${esc(a.texto)}</li>`).join('')}</ul>
+    <a href="#empleados">Ir a Empleados para vincular nombres o cargar la condición</a></div>` : '';
+  const filas = p.items.map((i) => `<tr>
+    <td class="c"><input type="checkbox" class="inc" data-k="${i.empleado_id}|${i.sucursal_id}" checked></td>
+    <td>${esc(i.legajo ?? '—')}</td><td>${esc(i.empleado)}</td><td>${esc(sucNombre(i.sucursal_id))}</td>
+    <td>${i.condicion === 'FIJO' ? 'Fijo' : 'Temporario'}</td>
+    <td class="c">${i.cant_chofer || ''}</td><td class="c">${i.cant_ayudante || ''}</td>
+    <td class="c">${i.atrasadas ? `<span class="chip pend">${i.atrasadas} atrasada(s)</span>` : ''}</td>
+    <td class="n imp" data-v="${i.importe}">${money(i.importe)}</td>
+    <td><details><summary>ver</summary><div class="muted">${esc(i.detalle)}</div>
+      ${i.lineas.map((l) => `<div class="muted">${fecha(l.fecha)} · ${l.rol === 'CHOFER' ? 'Chofer' : 'Ayudante'} · ${esc(l.camion)} · fila ${l.fila} · ${money(l.importe)}</div>`).join('')}
+    </details></td></tr>`).join('');
+  $('#res').innerHTML = `${avisos}
+  <div class="card">
+    <div class="kpis"><div><span>Personas</span><b class="big">${p.items.length}</b></div>
+    <div><span>Total a pagar</span><b class="big" id="tot">${money(p.total)}</b></div></div>
+    <p class="muted">Concepto del recibo: ${esc(p.concepto)}</p>
+    ${p.items.length ? `<div class="scroll"><table><thead><tr><th class="c">Pagar</th><th>Legajo</th><th>Empleado</th><th>Sucursal</th><th>Condición</th><th class="c">Chofer</th><th class="c">Ayudante</th><th></th><th class="n">Importe</th><th>Detalle</th></tr></thead>
+    <tbody>${filas}</tbody></table></div>
+    <p><button id="conf">Confirmar liquidación y generar recibos</button></p>` : '<p>No hay recargas pendientes para liquidar en este período.</p>'}
+  </div>`;
+  const recalc = () => {
+    const t = $$('.inc').reduce((s, c) => s + (c.checked ? Number(c.closest('tr').querySelector('.imp').dataset.v) : 0), 0);
+    $('#tot').textContent = money(t);
+  };
+  $$('.inc').forEach((c) => { c.onchange = recalc; });
+  if ($('#conf')) {
+    $('#conf').onclick = tryRun(async () => {
+      const excluir = $$('.inc').filter((c) => !c.checked).map((c) => c.dataset.k);
+      if (!window.confirm(`¿Confirmar la liquidación del viernes ${fecha(v)} por ${$('#tot').textContent}? Se numeran los recibos y las recargas quedan pagadas.`)) return;
+      $('#conf').disabled = true;
+      const r = await api('/api/liquidaciones', { body: { viernes: v, excluir } });
+      toast(`Liquidación #${r.liquidacion.id} confirmada: ${r.recibos.length} recibos`);
+      abrir(`/imprimir/recibos?liquidacion_id=${r.liquidacion.id}`);
+      await historial(); await calcular();
+    });
+  }
+}
+async function historial() {
+  const ls = await api('/api/liquidaciones');
+  $('#hist').innerHTML = ls.length ? `<table><thead><tr><th>#</th><th>Viernes de pago</th><th>Período</th><th class="c">Recibos</th><th>Números</th><th class="n">Total</th><th></th></tr></thead><tbody>
+    ${ls.map((l) => `<tr class="${l.anulada ? 'anulado' : ''}"><td>${l.id}</td><td>${fecha(l.fecha_pago)}</td><td>${fecha(l.desde)} → ${fecha(l.hasta)}</td>
+      <td class="c">${l.recibos}</td><td>${l.desde_numero ?? ''}${l.hasta_numero !== l.desde_numero ? ' a ' + l.hasta_numero : ''}</td><td class="n">${money(l.total)}</td>
+      <td><button class="chico sec" data-imp="${l.id}">Imprimir recibos</button>
+      ${l.anulada ? '' : `<button class="chico peligro" data-anu="${l.id}">Anular</button>`}</td></tr>`).join('')}
+    </tbody></table>` : '<span class="muted">Todavía no hay liquidaciones.</span>';
+  $$('[data-imp]').forEach((b) => { b.onclick = () => abrir(`/imprimir/recibos?liquidacion_id=${b.dataset.imp}`); });
+  $$('[data-anu]').forEach((b) => {
+    b.onclick = tryRun(async () => {
+      if (!window.confirm('¿Anular la liquidación? Sus recibos quedan anulados y las recargas vuelven a quedar pendientes.')) return;
+      await api(`/api/liquidaciones/${b.dataset.anu}/anular`, { method: 'POST', body: {} });
+      toast('Liquidación anulada'); await historial(); await calcular();
+    });
+  });
+}
+
+// ================= Recargas =================
+async function vRecargas() {
+  main.innerHTML = `<h2>Recargas importadas de la planilla</h2>
+  <div class="card"><div class="row">
+    <label>Desde<input type="date" id="d" value="${CFG.config.fecha_inicio}"></label>
+    <label>Hasta<input type="date" id="h"></label>
+    <button id="ver" class="sec">Ver</button>
+    <button id="sync">Sincronizar planilla ahora</button>
+    <span class="muted">Última sincronización: ${CFG.config.ultima_sincronizacion ? new Date(CFG.config.ultima_sincronizacion).toLocaleString('es-AR') : 'nunca'}</span>
+  </div><div id="syncres"></div></div>
+  <div id="lista" class="card"></div>`;
+  const cargar = async () => {
+    const q = new URLSearchParams({ desde: $('#d').value || '', hasta: $('#h').value || '' });
+    const rs = await api('/api/recargas?' + q);
+    const chip = (p) => {
+      let cls = 'pend'; let t = 'pendiente';
+      if (p.liquidacion_id) { cls = 'liq'; t = `recibo ${p.recibo_numero}`; } else if (p.pagado_externo) { cls = 'ext'; t = 'pagado (planilla)'; }
+      if (!p.empleado) { cls = 'err'; t = 'sin vincular'; } else if (!p.condicion) { cls = 'err'; t = 'sin condición'; }
+      return `<div>${p.rol === 'CHOFER' ? '🚚' : '👤'} ${esc(p.nombre)} <span class="chip ${cls}">${t}</span></div>`;
+    };
+    $('#lista').innerHTML = `<p class="muted">${rs.length} recargas</p><div class="scroll"><table><thead><tr><th>Fecha</th><th>Fila</th><th>Camión</th><th>Sucursal</th><th>Personas</th><th>Estado planilla</th><th>Observaciones</th></tr></thead><tbody>
+      ${rs.map((r) => `<tr class="${r.eliminada_en_planilla ? 'anulado' : ''}"><td>${fecha(r.fecha)}</td><td>${r.fila}</td><td>${esc(r.camion)}</td><td>${esc(sucNombre(r.sucursal_id))}</td>
+      <td>${(r.personas || []).map(chip).join('')}</td><td>${esc(r.estado_planilla)}</td><td class="muted">${esc(r.observaciones)}</td></tr>`).join('')}
+    </tbody></table></div>`;
+  };
+  $('#ver').onclick = tryRun(cargar);
+  $('#sync').onclick = tryRun(async () => {
+    const r = await api('/api/sincronizar', { method: 'POST', body: {} });
+    $('#syncres').innerHTML = `<p>Leídas ${r.leidas} filas · desde inicio: ${r.consideradas} · nuevas ${r.nuevas} · actualizadas ${r.actualizadas} · borradas ${r.eliminadas}</p>
+      ${r.conflictos.length ? `<div class="avisos"><ul>${r.conflictos.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></div>` : ''}`;
+    CFG = await api('/api/config');
+    await cargar();
+  });
+  await cargar();
+}
+
+// ================= Recibos =================
+async function vRecibos() {
+  const hoy = CFG.hoy;
+  main.innerHTML = `<h2>Recibos emitidos</h2>
+  <div class="card"><div class="row">
+    <label>Desde<input type="date" id="d" value="${hoy.slice(0, 8)}01"></label>
+    <label>Hasta<input type="date" id="h" value="${hoy}"></label>
+    <label>Tipo<select id="t"><option value="">Todos</option><option value="RECARGAS">Recargas</option><option value="OTRO">Otros conceptos</option></select></label>
+    <button id="ver" class="sec">Buscar</button>
+    <button id="imp">Imprimir seleccionados</button>
+    <label style="flex-direction:row;align-items:center"><input type="checkbox" id="dup"> con duplicado</label>
+  </div></div><div id="lista" class="card"></div>`;
+  const cargar = async () => {
+    const q = new URLSearchParams({ desde: $('#d').value, hasta: $('#h').value, tipo: $('#t').value });
+    const rs = await api('/api/recibos?' + q);
+    $('#lista').innerHTML = `<div class="scroll"><table><thead><tr><th><input type="checkbox" id="all"></th><th>Nº</th><th>Fecha</th><th>Empleado</th><th>Sucursal</th><th>Concepto</th><th class="n">Importe</th><th></th></tr></thead><tbody>
+    ${rs.map((r) => `<tr class="${r.anulado ? 'anulado' : ''}"><td><input type="checkbox" class="sel" value="${r.id}"></td><td>${r.numero}</td><td>${fecha(r.fecha)}</td>
+      <td>${esc(r.empleado)} <span class="muted">${esc(r.legajo ?? '')}</span></td><td>${esc(r.sucursal)}</td>
+      <td>${esc(r.concepto)}<div class="muted">${esc(r.detalle)}</div></td><td class="n">${money(r.importe)}</td>
+      <td><button class="chico sec" data-imp="${r.id}">Imprimir</button>
+      ${!r.anulado && r.tipo === 'OTRO' ? `<button class="chico peligro" data-anu="${r.id}">Anular</button>` : ''}</td></tr>`).join('')}
+    </tbody></table></div>`;
+    $('#all').onchange = (e) => $$('.sel').forEach((c) => { c.checked = e.target.checked; });
+    $$('[data-imp]').forEach((b) => { b.onclick = () => abrir(`/imprimir/recibos?ids=${b.dataset.imp}${$('#dup').checked ? '&copias=2' : ''}`); });
+    $$('[data-anu]').forEach((b) => {
+      b.onclick = tryRun(async () => {
+        if (!window.confirm('¿Anular este recibo?')) return;
+        await api(`/api/recibos/${b.dataset.anu}/anular`, { method: 'POST', body: {} });
+        toast('Recibo anulado'); await cargar();
+      });
+    });
+  };
+  $('#ver').onclick = tryRun(cargar);
+  $('#imp').onclick = () => {
+    const ids = $$('.sel').filter((c) => c.checked).map((c) => c.value);
+    if (!ids.length) return toast('Seleccioná al menos un recibo', true);
+    abrir(`/imprimir/recibos?ids=${ids.join(',')}${$('#dup').checked ? '&copias=2' : ''}`);
+  };
+  await cargar();
+}
+
+// ================= Otros conceptos =================
+async function vOtros() {
+  const emps = (await api('/api/empleados')).filter((e) => e.activo);
+  main.innerHTML = `<h2>Recibos por otros conceptos</h2>
+  <div class="card">
+    <div class="row">
+      <label>Fecha<input type="date" id="f" value="${CFG.hoy}"></label>
+      <label>Sucursal (emisor)<select id="s">${CFG.sucursales.map((s) => `<option value="${s.id}">${esc(s.nombre)} — ${esc(s.emisor)}</option>`).join('')}</select></label>
+      <label style="flex:1;min-width:260px">Concepto<input id="c" placeholder="Ej.: Adelanto, Viático, Premio, Horas extra…"></label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label style="flex:1">Detalle (opcional, para todos)<input id="det" placeholder="Ej.: corresponde a 27/07 1/2 día, 28, 29, 30 jornada completa"></label>
+      <label>Importe para todos<input type="number" id="imp" step="0.01" min="0" style="width:140px"></label>
+      <button class="sec" id="aplicar">Aplicar a seleccionados</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="row"><input id="buscar" placeholder="Buscar empleado…" style="width:260px">
+      <button class="sec chico" id="todos">Seleccionar todos (visibles)</button>
+      <button class="sec chico" id="ninguno">Ninguno</button>
+      <span class="muted" id="cuenta"></span></div>
+    <div class="scroll" style="margin-top:8px"><table><thead><tr><th></th><th>Legajo</th><th>Empleado</th><th>Puesto</th><th class="n">Importe</th><th>Detalle particular (opcional)</th></tr></thead><tbody>
+      ${emps.map((e) => `<tr data-n="${esc(e.nombre.toLowerCase())}"><td><input type="checkbox" class="sel" value="${e.id}"></td><td>${esc(e.legajo ?? '—')}</td><td>${esc(e.nombre)}</td><td>${e.puesto === 'CHOFER' ? 'Chofer' : 'Ayudante'}</td>
+      <td class="n"><input type="number" class="imp" step="0.01" min="0" style="width:130px"></td><td><input class="det" style="width:100%"></td></tr>`).join('')}
+    </tbody></table></div>
+    <p><button id="crear">Generar recibos</button></p>
+  </div>`;
+  const cuenta = () => {
+    const sel = $$('.sel').filter((c) => c.checked);
+    const tot = sel.reduce((s, c) => s + Number(c.closest('tr').querySelector('.imp').value || 0), 0);
+    $('#cuenta').textContent = `${sel.length} seleccionado(s) · Total ${money(tot)}`;
+  };
+  main.addEventListener('input', cuenta); main.addEventListener('change', cuenta);
+  $('#buscar').oninput = (e) => { const q = e.target.value.toLowerCase(); $$('tbody tr').forEach((tr) => { tr.style.display = tr.dataset.n.includes(q) ? '' : 'none'; }); };
+  $('#todos').onclick = () => { $$('tbody tr').filter((tr) => tr.style.display !== 'none').forEach((tr) => { tr.querySelector('.sel').checked = true; }); cuenta(); };
+  $('#ninguno').onclick = () => { $$('.sel').forEach((c) => { c.checked = false; }); cuenta(); };
+  $('#aplicar').onclick = () => { $$('.sel').filter((c) => c.checked).forEach((c) => { c.closest('tr').querySelector('.imp').value = $('#imp').value; }); cuenta(); };
+  $('#crear').onclick = tryRun(async () => {
+    const items = $$('.sel').filter((c) => c.checked).map((c) => {
+      const tr = c.closest('tr');
+      return { empleado_id: Number(c.value), importe: Number(tr.querySelector('.imp').value), detalle: tr.querySelector('.det').value };
+    });
+    if (!items.length) throw new Error('Seleccioná al menos un empleado');
+    if (items.some((i) => !(i.importe > 0))) throw new Error('Falta el importe de algún empleado seleccionado');
+    const tot = items.reduce((s, i) => s + i.importe, 0);
+    if (!window.confirm(`¿Generar ${items.length} recibo(s) por ${money(tot)}?`)) return;
+    const r = await api('/api/recibos', { body: { fecha: $('#f').value, sucursal_id: Number($('#s').value), concepto: $('#c').value, detalle: $('#det').value, items } });
+    toast(`${r.recibos.length} recibo(s) generados`);
+    abrir(`/imprimir/recibos?ids=${r.recibos.map((x) => x.id).join(',')}`);
+    $$('.sel').forEach((c) => { c.checked = false; }); cuenta();
+  });
+  cuenta();
+}
+
+// ================= Informe mensual =================
+async function vInforme() {
+  const [y, m] = CFG.hoy.split('-').map(Number);
+  main.innerHTML = `<h2>Informe mensual de recargas</h2>
+  <div class="card"><div class="row">
+    <label>Mes<select id="m">${MESES.map((n, i) => `<option value="${i + 1}" ${i + 1 === m ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label>Año<input type="number" id="y" value="${y}" style="width:90px"></label>
+    <button id="ver" class="sec">Ver</button><button id="imp">Imprimir / PDF</button>
+  </div></div><div id="inf" class="card"></div>`;
+  const ver = async () => {
+    const inf = await api(`/api/informe?anio=${$('#y').value}&mes=${$('#m').value}`);
+    const t = inf.totales;
+    $('#inf').innerHTML = `
+    <div class="kpis"><div><span>Recargas chofer</span><b class="big">${t.cant_chofer}</b></div><div><span>Recargas ayudantes</span><b class="big">${t.cant_ayudante}</b></div>
+    <div><span>Total chofer</span><b>${money(t.total_chofer)}</b></div><div><span>Total ayudantes</span><b>${money(t.total_ayudante)}</b></div>
+    <div><span>TOTAL GENERAL</span><b class="big">${money(t.total)}</b></div><div><span>Pendiente</span><b>${money(t.pendiente)}</b></div></div>
+    ${inf.sin_vincular.length ? `<div class="avisos">Sin vincular (no suman): ${inf.sin_vincular.map((s) => `${esc(s.nombre)} (${s.cant})`).join(', ')}</div>` : ''}
+    <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Legajo</th><th>Categ.</th><th>Apellido y nombre</th><th>F/T</th><th class="c">Rec. chofer</th><th class="c">Rec. ayudante</th><th class="n">Total</th><th class="n">Liquidado</th><th class="n">Pendiente</th></tr></thead><tbody>
+    ${inf.filas.map((f) => `<tr><td>${esc(f.legajo ?? '')}</td><td>${f.puesto === 'CHOFER' ? 'Chofer' : 'Ayud.'}</td><td>${esc(f.nombre)}</td><td>${f.condicion ? f.condicion[0] : '?'}</td>
+      <td class="c">${f.cant_chofer || ''}</td><td class="c">${f.cant_ayudante || ''}</td><td class="n">${money(f.total)}</td><td class="n">${money(f.liquidado + f.pagado_planilla)}</td><td class="n">${f.pendiente ? money(f.pendiente) : ''}</td></tr>`).join('')}
+    <tr class="total"><td colspan="4">TOTAL</td><td class="c">${t.cant_chofer}</td><td class="c">${t.cant_ayudante}</td><td class="n">${money(t.total)}</td><td class="n">${money(t.liquidado + t.pagado_planilla)}</td><td class="n">${money(t.pendiente)}</td></tr>
+    </tbody></table></div>`;
+  };
+  $('#ver').onclick = tryRun(ver);
+  $('#imp').onclick = () => abrir(`/imprimir/informe?anio=${$('#y').value}&mes=${$('#m').value}`);
+  await ver();
+}
+
+// ================= Empleados =================
+async function vEmpleados() {
+  const [emps, sinv] = await Promise.all([api('/api/empleados'), api('/api/sin-vincular')]);
+  const opts = emps.map((e) => `<option value="${e.id}">${esc(e.nombre)}${e.legajo ? ' (' + e.legajo + ')' : ''}</option>`).join('');
+  main.innerHTML = `<h2>Empleados</h2>
+  ${sinv.length ? `<div class="card"><h3 style="margin-top:0">Nombres de la planilla sin vincular</h3>
+    <p class="muted">Elegí a qué empleado corresponde cada nombre. Se guarda como alias y se usa en todas las recargas.</p>
+    <table><thead><tr><th>Nombre en planilla</th><th class="c">Recargas</th><th>Fechas</th><th>Vincular a</th></tr></thead><tbody>
+    ${sinv.map((s, i) => `<tr><td><b>${esc(s.nombre)}</b></td><td class="c">${s.cant}</td><td>${fecha(s.desde)} – ${fecha(s.hasta)}</td>
+    <td><select id="v${i}"><option value="">— elegir —</option>${opts}</select> <button class="chico" data-vin="${i}" data-nombre="${esc(s.nombre)}">Vincular</button></td></tr>`).join('')}
+    </tbody></table></div>` : ''}
+  <div class="card"><h3 style="margin-top:0" id="ftit">Nuevo empleado</h3>
+    <div class="row">
+      <input type="hidden" id="eid">
+      <label>Legajo<input type="number" id="leg" style="width:90px"></label>
+      <label style="min-width:260px">Apellido, Nombre<input id="nom"></label>
+      <label>Puesto<select id="pue"><option value="CHOFER">Chofer</option><option value="AYUDANTE">Ayudante</option></select></label>
+      <label>Condición<select id="con"><option value="">— sin dato —</option><option value="FIJO">Fijo</option><option value="TEMPORARIO">Temporario</option></select></label>
+      <label style="flex:1;min-width:240px">Nombres en planilla (separados por coma)<input id="ali"></label>
+      <label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="act" checked> Activo</label>
+      <button id="guardar">Guardar</button><button class="sec" id="nuevo">Limpiar</button>
+    </div></div>
+  <div class="card"><div class="scroll"><table><thead><tr><th>Legajo</th><th>Nombre</th><th>Puesto</th><th>Condición</th><th>Nombres en planilla</th><th class="c">Recargas</th><th></th></tr></thead><tbody>
+  ${emps.map((e) => `<tr class="${e.activo ? '' : 'anulado'}"><td>${esc(e.legajo ?? '—')}</td><td>${esc(e.nombre)}</td><td>${e.puesto === 'CHOFER' ? 'Chofer' : 'Ayudante'}</td>
+    <td>${e.condicion ? (e.condicion === 'FIJO' ? 'Fijo' : 'Temporario') : '<span class="chip err">falta</span>'}</td><td class="muted">${esc((e.alias || []).join(', '))}</td><td class="c">${e.recargas}</td>
+    <td><button class="chico sec" data-ed="${e.id}">Editar</button> ${e.recargas ? '' : `<button class="chico peligro" data-del="${e.id}">Borrar</button>`}</td></tr>`).join('')}
+  </tbody></table></div></div>`;
+  const limpiar = () => { ['eid', 'leg', 'nom', 'ali'].forEach((k) => { $('#' + k).value = ''; }); $('#con').value = ''; $('#pue').value = 'CHOFER'; $('#act').checked = true; $('#ftit').textContent = 'Nuevo empleado'; };
+  $('#nuevo').onclick = limpiar;
+  $$('[data-ed]').forEach((b) => {
+    b.onclick = () => {
+      const e = emps.find((x) => x.id === Number(b.dataset.ed));
+      $('#eid').value = e.id; $('#leg').value = e.legajo ?? ''; $('#nom').value = e.nombre; $('#pue').value = e.puesto;
+      $('#con').value = e.condicion || ''; $('#ali').value = (e.alias || []).join(', '); $('#act').checked = e.activo;
+      $('#ftit').textContent = `Editando: ${e.nombre}`; window.scrollTo(0, 0);
+    };
+  });
+  $$('[data-del]').forEach((b) => {
+    b.onclick = tryRun(async () => {
+      if (!window.confirm('¿Borrar el empleado?')) return;
+      await api(`/api/empleados/${b.dataset.del}`, { method: 'DELETE' }); toast('Borrado'); await vEmpleados();
+    });
+  });
+  $('#guardar').onclick = tryRun(async () => {
+    const body = { legajo: $('#leg').value, nombre: $('#nom').value, puesto: $('#pue').value, condicion: $('#con').value || null, alias: $('#ali').value, activo: $('#act').checked };
+    const id = $('#eid').value;
+    await api(id ? `/api/empleados/${id}` : '/api/empleados', { method: id ? 'PUT' : 'POST', body });
+    toast('Empleado guardado'); await vEmpleados();
+  });
+  $$('[data-vin]').forEach((b) => {
+    b.onclick = tryRun(async () => {
+      const id = $('#v' + b.dataset.vin).value;
+      if (!id) throw new Error('Elegí el empleado');
+      const r = await api(`/api/empleados/${id}/alias`, { body: { alias: b.dataset.nombre } });
+      toast(`Vinculado (${r.cambios} recargas actualizadas)`); await vEmpleados();
+    });
+  });
+}
+
+// ================= Tarifas =================
+async function vTarifas() {
+  const ts = await api('/api/tarifas');
+  const [y, m] = CFG.hoy.split('-').map(Number);
+  main.innerHTML = `<h2>Tarifas de las recargas</h2>
+  <div class="card"><h3 style="margin-top:0" id="ttit">Nueva tarifa</h3><div class="row">
+    <input type="hidden" id="tid">
+    <label>Mes<select id="tm">${MESES.map((n, i) => `<option value="${i + 1}" ${i + 1 === m ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label>Año<input type="number" id="ty" value="${y}" style="width:90px"></label>
+    <label>Tipo<select id="tr"><option value="CHOFER">Chofer</option><option value="AYUDANTE">Ayudante</option></select></label>
+    <label>Estado<select id="tc"><option value="FIJO">Fijo</option><option value="TEMPORARIO">Temporario</option></select></label>
+    <label>Importe<input type="number" id="ti" step="0.01" min="0" style="width:140px"></label>
+    <button id="tg">Guardar</button><button class="sec" id="tl">Limpiar</button>
+  </div>
+  <p class="muted">Cada recarga se paga con la tarifa del mes en que se hizo. Si un mes no tiene tarifas cargadas, se usa la última anterior (y se avisa).</p></div>
+  <div class="card"><div class="row">
+    <b>Copiar tarifas de un mes a otro:</b>
+    <label>De (mes/año)<span><input type="number" id="cm1" min="1" max="12" style="width:60px"> / <input type="number" id="cy1" style="width:80px"></span></label>
+    <label>A (mes/año)<span><input type="number" id="cm2" min="1" max="12" style="width:60px"> / <input type="number" id="cy2" style="width:80px"></span></label>
+    <button class="sec" id="cop">Copiar</button></div></div>
+  <div class="card"><table><thead><tr><th>Período</th><th>Tipo</th><th>Estado</th><th class="n">Importe</th><th></th></tr></thead><tbody>
+  ${ts.map((t) => `<tr><td>${MESES[t.mes - 1]} ${t.anio}</td><td>${t.rol === 'CHOFER' ? 'Chofer' : 'Ayudante'}</td><td>${t.condicion === 'FIJO' ? 'Fijo' : 'Temporario'}</td><td class="n">${money(t.importe)}</td>
+    <td><button class="chico sec" data-ed="${t.id}">Editar</button> <button class="chico peligro" data-del="${t.id}">Borrar</button></td></tr>`).join('')}
+  </tbody></table></div>`;
+  $('#tl').onclick = () => vTarifas();
+  $$('[data-ed]').forEach((b) => {
+    b.onclick = () => {
+      const t = ts.find((x) => x.id === Number(b.dataset.ed));
+      $('#tid').value = t.id; $('#tm').value = t.mes; $('#ty').value = t.anio; $('#tr').value = t.rol; $('#tc').value = t.condicion; $('#ti').value = t.importe;
+      $('#ttit').textContent = 'Editando tarifa'; window.scrollTo(0, 0);
+    };
+  });
+  $$('[data-del]').forEach((b) => {
+    b.onclick = tryRun(async () => {
+      if (!window.confirm('¿Borrar esta tarifa?')) return;
+      await api(`/api/tarifas/${b.dataset.del}`, { method: 'DELETE' }); toast('Tarifa borrada'); await vTarifas();
+    });
+  });
+  $('#tg').onclick = tryRun(async () => {
+    const body = { mes: $('#tm').value, anio: $('#ty').value, rol: $('#tr').value, condicion: $('#tc').value, importe: $('#ti').value };
+    if ($('#ti').value === '') throw new Error('Falta el importe');
+    const id = $('#tid').value;
+    await api(id ? `/api/tarifas/${id}` : '/api/tarifas', { method: id ? 'PUT' : 'POST', body });
+    toast('Tarifa guardada'); await vTarifas();
+  });
+  $('#cop').onclick = tryRun(async () => {
+    const r = await api('/api/tarifas/copiar', { body: { de_mes: $('#cm1').value, de_anio: $('#cy1').value, a_mes: $('#cm2').value, a_anio: $('#cy2').value } });
+    toast(`${r.copiadas} tarifas copiadas`); await vTarifas();
+  });
+}
+
+// ================= Configuración =================
+async function vConfig() {
+  CFG = await api('/api/config');
+  const c = CFG.config;
+  main.innerHTML = `<h2>Configuración</h2>
+  <div class="card"><div class="row">
+    <label>Liquidar recargas desde<input type="date" id="fi" value="${c.fecha_inicio}"></label>
+    <label>Próximo número de recibo<input type="number" id="pr" value="${c.proximo_recibo}" style="width:110px"></label>
+    <label style="min-width:260px">Concepto de recibos de recargas<input id="cr" value="${esc(c.concepto_recargas)}"></label>
+    <label>Sucursal si la fila no tiene<select id="sd">${CFG.sucursales.map((s) => `<option value="${s.id}" ${String(s.id) === c.sucursal_por_defecto ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select></label>
+  </div><div class="row" style="margin-top:8px">
+    <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="rp" ${c.respetar_pagado_planilla === 'true' ? 'checked' : ''}> Si la planilla dice "Pagado", no volver a liquidar esa recarga</label>
+    <label style="flex:1">Textos a ignorar en columnas de personas (separados por coma)<input id="ni" value="${esc(c.nombres_ignorados)}"></label>
+    <button id="gc">Guardar</button></div></div>
+  <div class="card"><h3 style="margin-top:0">Sucursales / emisor del recibo</h3>
+    <table><thead><tr><th>Id (planilla)</th><th>Nombre</th><th>"Recibí de"</th><th></th></tr></thead><tbody>
+    ${CFG.sucursales.map((s) => `<tr><td>${s.id}</td><td><input id="sn${s.id}" value="${esc(s.nombre)}"></td><td><input id="se${s.id}" value="${esc(s.emisor)}" style="width:320px"></td><td><button class="chico" data-s="${s.id}">Guardar</button></td></tr>`).join('')}
+    </tbody></table></div>`;
+  $('#gc').onclick = tryRun(async () => {
+    await api('/api/config', { method: 'PUT', body: { fecha_inicio: $('#fi').value, proximo_recibo: $('#pr').value, concepto_recargas: $('#cr').value, sucursal_por_defecto: $('#sd').value, respetar_pagado_planilla: $('#rp').checked ? 'true' : 'false', nombres_ignorados: $('#ni').value } });
+    toast('Configuración guardada'); CFG = await api('/api/config');
+  });
+  $$('[data-s]').forEach((b) => {
+    b.onclick = tryRun(async () => {
+      const id = b.dataset.s;
+      await api(`/api/sucursales/${id}`, { method: 'PUT', body: { nombre: $('#sn' + id).value, emisor: $('#se' + id).value } });
+      toast('Sucursal guardada'); CFG = await api('/api/config');
+    });
+  });
+}
+
+// ================= Router =================
+const VISTAS = { liquidacion: vLiquidacion, recargas: vRecargas, recibos: vRecibos, otros: vOtros, informe: vInforme, empleados: vEmpleados, tarifas: vTarifas, config: vConfig };
+async function route() {
+  const k = (location.hash || '#liquidacion').slice(1);
+  $$('#nav a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + k));
+  if (!CFG) CFG = await api('/api/config');
+  try { await (VISTAS[k] || vLiquidacion)(); } catch (e) { toast(e.message, true); }
+}
+window.addEventListener('hashchange', route);
+route();

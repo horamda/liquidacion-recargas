@@ -1,0 +1,18 @@
+{
+  "name": "liquidacion-recargas",
+  "version": "1.0.0",
+  "description": "Liquidación semanal de recargas, recibos e informe mensual",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.js",
+    "migrate": "node src/migrate.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "csv-parse": "^5.5.6",
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}
