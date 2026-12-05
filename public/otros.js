@@ -18,7 +18,7 @@ async function vOtros() {
     </div></form>
     <div class="card"><div class="row"><label>Buscar empleado o concepto<input id="obuscar"></label><label>Estado<select id="oestado"><option value="pendiente">Pendientes</option><option value="todos">Todos</option><option value="liquidado">Liquidados</option></select></label></div><div id="olist"></div></div>
     <h2>Liquidación semanal de otros conceptos</h2>
-    <p>Incluye pendientes desde el ${fecha(CFG.config.fecha_inicio)} hasta el viernes elegido, también los de semanas anteriores. Un recibo por empleado y sucursal.</p>
+    <p>Incluye todos los pendientes hasta el viernes elegido, sin límite de antigüedad. Un recibo por empleado y sucursal.</p>
     <div class="card"><div class="row"><label>Viernes de pago<input type="date" id="oviernes" value="${CFG.viernes}"></label><button id="ocalc">Calcular</button></div><div id="oprev"></div></div>
     <h3>Liquidaciones de otros conceptos</h3><div class="card" id="ohist"></div>`;
   $('#osuc').value = CFG.config.sucursal_por_defecto;

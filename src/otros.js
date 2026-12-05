@@ -1,5 +1,5 @@
 const { pool, tx } = require('./db');
-const { getConfig, reservarNumeros } = require('./config');
+const { reservarNumeros } = require('./config');
 const { periodoSemana, fechaLarga } = require('./util');
 
 function validar(b) {
@@ -40,10 +40,9 @@ async function listar() {
 
 async function calcular(viernes, client = pool) {
   const { desde, hasta } = periodoSemana(viernes);
-  const cfg = await getConfig(client);
   const { rows } = await client.query(`SELECT m.*, e.nombre AS empleado, e.legajo FROM otros_movimientos m
-    JOIN empleados e ON e.id=m.empleado_id WHERE m.liquidacion_id IS NULL AND m.fecha BETWEEN $1 AND $2
-    ORDER BY m.fecha, m.id`, [cfg.fecha_inicio, hasta]);
+    JOIN empleados e ON e.id=m.empleado_id WHERE m.liquidacion_id IS NULL AND m.fecha <= $1
+    ORDER BY m.fecha, m.id`, [hasta]);
   const grupos = new Map();
   for (const m of rows) {
     const key = `${m.empleado_id}|${m.sucursal_id}`;
