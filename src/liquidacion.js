@@ -22,7 +22,7 @@ async function cargarTarifas(client = pool) {
 // Toma todo lo pendiente desde fecha_inicio hasta el viernes de pago
 // (la semana sábado→viernes + lo atrasado de semanas anteriores).
 async function calcular(viernes, client = pool) {
-  const { desde, hasta } = periodoSemana(viernes);
+  const { desde, hasta } = periodoSemana(viernes, true);
   const cfg = await getConfig(client);
   const tarifa = await cargarTarifas(client);
 

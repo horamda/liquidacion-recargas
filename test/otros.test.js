@@ -47,7 +47,7 @@ test('otros conceptos: circuito completo en PostgreSQL de prueba', { skip: !proc
     assert.equal((await otros.calcular('2026-12-05')).total, 140000, 'Incluye el sábado seleccionado');
     await assert.rejects(otros.calcular('2026-02-30'), /Fecha de pago/);
     await assert.rejects(otros.calcular(''), /Fecha de pago/);
-    await assert.rejects(liq.calcular('2026-12-05'), /viernes/, 'Recargas mantiene el viernes obligatorio');
+    assert.equal((await liq.calcular('2026-12-05')).hasta, '2026-12-05');
     await assert.rejects(otros.confirmar('2026-12-04', [`${e.id}|1`]), /pendientes/);
     const resultados = await Promise.allSettled([otros.confirmar('2026-12-04'), otros.confirmar('2026-12-04')]);
     assert.equal(resultados.filter((r) => r.status === 'fulfilled').length, 1, 'No se paga dos veces en paralelo');

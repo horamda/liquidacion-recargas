@@ -74,9 +74,10 @@ function diaSemana(iso) { // 0 = domingo ... 5 = viernes, 6 = sábado
   return parseISO(iso).getUTCDay();
 }
 // Período de liquidación: sábado anterior al viernes de pago, hasta ese viernes.
-function periodoSemana(viernes) {
+function periodoSemana(viernes, permitirOtraFecha = false) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(viernes || '')) throw new Error('Fecha inválida');
-  if (diaSemana(viernes) !== 5) throw new Error('La fecha de pago tiene que ser un viernes');
+  if (!Number.isFinite(Date.parse(viernes)) || new Date(viernes).toISOString().slice(0, 10) !== viernes) throw new Error('Fecha inválida');
+  if (!permitirOtraFecha && diaSemana(viernes) !== 5) throw new Error('La fecha de pago tiene que ser un viernes');
   return { desde: sumarDias(viernes, -6), hasta: viernes };
 }
 // Viernes de la semana en curso (o el próximo, si hoy es sábado)

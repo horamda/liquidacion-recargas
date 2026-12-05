@@ -30,28 +30,53 @@ const sucNombre = (id) => (CFG.sucursales.find((s) => s.id === id) || {}).nombre
 const abrir = (url) => window.open(url, '_blank');
 
 // ================= Liquidación semanal =================
+let fechaRecargasAceptada = null;
+let solicitudRecargas = 0;
+function aceptarFechaRecargas() {
+  const valor = $('#viernes').value;
+  if (!valor) throw new Error('Elegí la fecha de pago');
+  if (valor !== fechaRecargasAceptada && new Date(valor + 'T00:00:00Z').getUTCDay() !== 5) {
+    if (!window.confirm(`El ${fecha(valor)} no es viernes. ¿Querés cambiar la fecha de pago y liquidar las recargas pendientes hasta ese día inclusive?`)) {
+      $('#viernes').value = fechaRecargasAceptada;
+      return false;
+    }
+  }
+  fechaRecargasAceptada = valor;
+  return true;
+}
 async function vLiquidacion() {
+  fechaRecargasAceptada = CFG.viernes;
   main.innerHTML = `
   <h2>Liquidación semanal</h2>
   <div class="card"><div class="row">
-    <label>Viernes de pago<input type="date" id="viernes" value="${CFG.viernes}"></label>
+    <label>Fecha de pago<input type="date" id="viernes" value="${CFG.viernes}"></label>
     <button id="calc">Calcular</button>
     <span class="muted" id="periodo"></span>
   </div>
-  <p class="muted">Se toman las recargas del sábado anterior al viernes de pago, más las pendientes de semanas anteriores (desde el ${fecha(CFG.config.fecha_inicio)}). Antes de calcular se vuelve a leer la planilla.</p>
+  <p class="muted">Se toman las recargas pendientes desde el ${fecha(CFG.config.fecha_inicio)} hasta la fecha de pago elegida inclusive. Por defecto se paga los viernes; podés confirmar otra fecha. Antes de calcular se vuelve a leer la planilla.</p>
   </div>
   <div id="res"></div>
   <h3>Liquidaciones anteriores</h3><div id="hist" class="card"></div>`;
   $('#calc').onclick = tryRun(calcular);
+  $('#viernes').onchange = tryRun(async () => {
+    solicitudRecargas++;
+    $('#res').textContent = 'Presioná Calcular para ver este período.';
+    $('#periodo').textContent = '';
+    if (aceptarFechaRecargas()) await calcular();
+  });
   await historial();
   await calcular();
 }
 async function calcular() {
+  if (!aceptarFechaRecargas()) return;
   const v = $('#viernes').value;
+  const solicitud = ++solicitudRecargas;
   $('#res').innerHTML = '<div class="card">Calculando…</div>';
   let p;
-  try { p = await api(`/api/liquidaciones/preview?viernes=${v}`); } catch (e) { $('#res').innerHTML = ''; throw e; }
-  $('#periodo').textContent = `Semana: sábado ${fecha(p.desde)} → viernes ${fecha(p.hasta)}`;
+  try { p = await api(`/api/liquidaciones/preview?viernes=${v}`); }
+  catch (e) { if (solicitud === solicitudRecargas && $('#res')) $('#res').textContent = e.message; throw e; }
+  if (solicitud !== solicitudRecargas || !$('#viernes') || v !== $('#viernes').value) return;
+  $('#periodo').textContent = `Pendientes hasta el ${fecha(p.hasta)} inclusive`;
   const avisos = p.avisos.length ? `<div class="avisos"><b>Atención (${p.avisos.length})</b> — estas recargas NO se incluyen hasta resolverlas:
     <ul>${p.avisos.map((a) => `<li>${esc(a.texto)}</li>`).join('')}</ul>
     <a href="#empleados">Ir a Empleados para vincular nombres o cargar la condición</a></div>` : '';
@@ -81,8 +106,9 @@ async function calcular() {
   $$('.inc').forEach((c) => { c.onchange = recalc; });
   if ($('#conf')) {
     $('#conf').onclick = tryRun(async () => {
+      if (v !== $('#viernes').value) throw new Error('La fecha cambió. Volvé a calcular.');
       const excluir = $$('.inc').filter((c) => !c.checked).map((c) => c.dataset.k);
-      if (!window.confirm(`¿Confirmar la liquidación del viernes ${fecha(v)} por ${$('#tot').textContent}? Se numeran los recibos y las recargas quedan pagadas.`)) return;
+      if (!window.confirm(`¿Confirmar la liquidación del ${fecha(v)} por ${$('#tot').textContent}? Se numeran los recibos y las recargas quedan pagadas.`)) return;
       $('#conf').disabled = true;
       const r = await api('/api/liquidaciones', { body: { viernes: v, excluir } });
       toast(`Liquidación #${r.liquidacion.id} confirmada: ${r.recibos.length} recibos`);
@@ -93,7 +119,7 @@ async function calcular() {
 }
 async function historial() {
   const ls = (await api('/api/liquidaciones')).filter((l) => l.tipo !== 'OTROS');
-  $('#hist').innerHTML = ls.length ? `<table><thead><tr><th>#</th><th>Viernes de pago</th><th>Período</th><th class="c">Recibos</th><th>Números</th><th class="n">Total</th><th></th></tr></thead><tbody>
+  $('#hist').innerHTML = ls.length ? `<table><thead><tr><th>#</th><th>Fecha de pago</th><th>Período</th><th class="c">Recibos</th><th>Números</th><th class="n">Total</th><th></th></tr></thead><tbody>
     ${ls.map((l) => `<tr class="${l.anulada ? 'anulado' : ''}"><td>${l.id}</td><td>${fecha(l.fecha_pago)}</td><td>${fecha(l.desde)} → ${fecha(l.hasta)}</td>
       <td class="c">${l.recibos}</td><td>${l.desde_numero ?? ''}${l.hasta_numero !== l.desde_numero ? ' a ' + l.hasta_numero : ''}</td><td class="n">${money(l.total)}</td>
       <td><button class="chico sec" data-imp="${l.id}">Imprimir recibos</button>

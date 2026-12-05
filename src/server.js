@@ -222,7 +222,7 @@ app.get('/api/liquidaciones/preview', h(async (req, res) => {
 }));
 app.post('/api/liquidaciones', h(async (req, res) => {
   const { viernes, excluir } = req.body || {};
-  periodoSemana(viernes);
+  periodoSemana(viernes, true);
   res.json(await liq.confirmar(viernes, { excluir: excluir || [] }));
 }));
 app.get('/api/liquidaciones', h(async (req, res) => {
