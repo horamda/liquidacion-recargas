@@ -19,11 +19,19 @@ function recibosHTML(recibos, { copias = 1 } = {}) {
     }
   }
   const total = recibos.filter((r) => !r.anulado).reduce((s, r) => s + Number(r.importe), 0);
+  const hojas = [];
+  for (let i = 0; i < bloques.length; i += 2) {
+    hojas.push(`<section class="hoja"><div class="mitad">${bloques[i]}</div><div class="mitad">${bloques[i + 1] || ''}</div><svg class="corte" viewBox="0 0 210 297" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="148.5" x2="210" y2="148.5" stroke="#555" stroke-width="0.15" stroke-dasharray="1 1"/></svg></section>`);
+  }
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Recibos</title>
 <style>${BASE_CSS}
-  .hoja{width:190mm;margin:10px auto;background:#fff}
-  .recibo{height:131mm;border:1.5px solid #333;padding:7mm 9mm;margin-bottom:6mm;position:relative;page-break-inside:avoid;background:#eef5ef;display:flex;flex-direction:column;justify-content:space-between}
-  .recibo:nth-child(2n){page-break-after:always;break-after:page;margin-bottom:0}
+  @page{size:A4 portrait;margin:0}
+  body{background:#fff}
+  .hoja{width:210mm;height:297mm;margin:10px auto;background:#fff;position:relative;display:grid;grid-template-rows:148.5mm 148.5mm;break-inside:avoid;break-after:page}
+  .hoja:last-child{break-after:auto}
+  .mitad{padding:10mm;min-height:0}
+  .recibo{height:100%;border:1.5px solid #333;padding:7mm 9mm;position:relative;break-inside:avoid;background:#fff;display:flex;flex-direction:column;justify-content:space-between}
+  .corte{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
   @media print{.hoja{margin:0}}
   .fila{display:flex;align-items:flex-end;gap:8px;margin:4px 0}
   .lbl{font-weight:bold;white-space:nowrap;font-size:15px}
@@ -38,7 +46,7 @@ function recibosHTML(recibos, { copias = 1 } = {}) {
 </style></head><body>
 <div class="barra"><button onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>
 <span>${recibos.length} recibo(s) — Total ${esc(moneda(total))}</span></div>
-<div class="hoja">${bloques.join('\n')}</div></body></html>`;
+${hojas.join('\n')}</body></html>`;
 }
 
 function reciboHTML(r, copia) {
