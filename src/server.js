@@ -9,6 +9,7 @@ const liq = require('./liquidacion');
 const recibos = require('./recibos');
 const otros = require('./otros');
 const conceptos = require('./conceptos');
+const anotaciones = require('./anotaciones');
 const { recibosHTML, informeHTML } = require('./impresion');
 const { hoyAR, viernesActual, periodoSemana } = require('./util');
 
@@ -235,6 +236,10 @@ app.get('/api/liquidaciones', h(async (req, res) => {
 app.post('/api/liquidaciones/:id/anular', h(async (req, res) => res.json(await liq.anular(Number(req.params.id)))));
 
 // ---------- Recibos ----------
+app.get('/api/anotaciones', h(async (req, res) => res.json(await anotaciones.listar())));
+app.post('/api/anotaciones', h(async (req, res) => res.json(await anotaciones.guardar(null, req.body || {}))));
+app.put('/api/anotaciones/:id', h(async (req, res) => res.json(await anotaciones.guardar(Number(req.params.id), req.body || {}))));
+app.delete('/api/anotaciones/:id', h(async (req, res) => res.json(await anotaciones.eliminar(Number(req.params.id)))));
 app.get('/api/otros', h(async (req, res) => res.json(await otros.listar())));
 app.get('/api/conceptos', h(async (req, res) => res.json(await conceptos.listar())));
 app.post('/api/conceptos', h(async (req, res) => res.json(await conceptos.guardar(null, req.body || {}))));

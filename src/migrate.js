@@ -112,6 +112,15 @@ CREATE TABLE IF NOT EXISTS otros_conceptos (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS otros_conceptos_nombre_idx ON otros_conceptos(lower(nombre));
 ALTER TABLE empleados DROP CONSTRAINT IF EXISTS empleados_puesto_check;
+CREATE TABLE IF NOT EXISTS anotaciones (
+  id SERIAL PRIMARY KEY,
+  fecha DATE NOT NULL,
+  titulo TEXT NOT NULL CHECK (length(trim(titulo)) BETWEEN 1 AND 200),
+  categoria TEXT NOT NULL CHECK (categoria IN ('GENERAL','EMPLEADOS','SINDICATO','TARIFAS')),
+  observaciones TEXT NOT NULL CHECK (length(trim(observaciones)) BETWEEN 1 AND 20000),
+  creado TIMESTAMPTZ NOT NULL DEFAULT now(),
+  actualizado TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 WITH primera_vez AS (
   INSERT INTO config(clave, valor) VALUES ('catalogo_otros_inicializado', 'true')
   ON CONFLICT DO NOTHING RETURNING clave

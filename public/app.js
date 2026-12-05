@@ -457,7 +457,7 @@ async function vConfig() {
 }
 
 // ================= Router =================
-const VISTAS = { liquidacion: vLiquidacion, recargas: vRecargas, recibos: vRecibos, otros: vOtros, directos: vDirectos, informe: vInforme, empleados: vEmpleados, tarifas: vTarifas, config: vConfig };
+const VISTAS = { liquidacion: vLiquidacion, recargas: vRecargas, recibos: vRecibos, otros: vOtros, directos: vDirectos, informe: vInforme, empleados: vEmpleados, tarifas: vTarifas, anotaciones: vAnotaciones, config: vConfig };
 async function route() {
   const k = (location.hash || '#liquidacion').slice(1);
   $$('#nav a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + k));
