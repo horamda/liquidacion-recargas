@@ -79,7 +79,7 @@ function validarEmpleado(b) {
   const e = {
     legajo: b.legajo === '' || b.legajo == null ? null : Number(b.legajo),
     nombre: String(b.nombre || '').trim().toUpperCase(),
-    puesto: String(b.puesto || '').toUpperCase(),
+    puesto: String(b.puesto || '').trim().toUpperCase(),
     condicion: b.condicion ? String(b.condicion).toUpperCase() : null,
     activo: b.activo !== false,
     alias: (Array.isArray(b.alias) ? b.alias : String(b.alias || '').split(/[,;\n]/))
@@ -87,7 +87,7 @@ function validarEmpleado(b) {
   };
   if (!e.nombre) throw new Error('Falta el nombre');
   if (e.legajo !== null && !Number.isInteger(e.legajo)) throw new Error('Legajo inválido');
-  if (!PUESTOS.includes(e.puesto)) throw new Error('Puesto inválido');
+  if (!e.puesto || e.puesto.length > 100) throw new Error('Ingresá un puesto de hasta 100 caracteres');
   if (e.condicion && !CONDICIONES.includes(e.condicion)) throw new Error('Condición inválida');
   return e;
 }
@@ -96,6 +96,11 @@ app.get('/api/empleados', h(async (req, res) => {
     SELECT e.*, (SELECT count(*)::int FROM recarga_personas p WHERE p.empleado_id=e.id) AS recargas
     FROM empleados e ORDER BY e.activo DESC, e.nombre`);
   res.json(rows);
+}));
+app.post('/api/empleados/importar', h(async (req, res) => {
+  const resultado = await require('./importar-empleados').importarEmpleados(req.body?.empleados);
+  await planilla.revincular();
+  res.json(resultado);
 }));
 app.post('/api/empleados', h(async (req, res) => {
   const e = validarEmpleado(req.body || {});

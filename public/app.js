@@ -4,6 +4,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (n) => '$ ' + Number(n || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fecha = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
+const puestoTexto = (p) => ({ CHOFER: 'Chofer', AYUDANTE: 'Ayudante' }[p] || p || '?');
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const main = $('#main');
 let CFG = null;
@@ -207,7 +208,7 @@ async function vDirectos() {
       <button class="sec chico" id="ninguno">Ninguno</button>
       <span class="muted" id="cuenta"></span></div>
     <div class="scroll" style="margin-top:8px"><table><thead><tr><th></th><th>Legajo</th><th>Empleado</th><th>Puesto</th><th class="n">Importe</th><th>Detalle particular (opcional)</th></tr></thead><tbody>
-      ${emps.map((e) => `<tr data-n="${esc(e.nombre.toLowerCase())}"><td><input type="checkbox" class="sel" value="${e.id}"></td><td>${esc(e.legajo ?? '—')}</td><td>${esc(e.nombre)}</td><td>${e.puesto === 'CHOFER' ? 'Chofer' : 'Ayudante'}</td>
+      ${emps.map((e) => `<tr data-n="${esc(e.nombre.toLowerCase())}"><td><input type="checkbox" class="sel" value="${e.id}"></td><td>${esc(e.legajo ?? '—')}</td><td>${esc(e.nombre)}</td><td>${esc(puestoTexto(e.puesto))}</td>
       <td class="n"><input type="number" class="imp" step="0.01" min="0" style="width:130px"></td><td><input class="det" style="width:100%"></td></tr>`).join('')}
     </tbody></table></div>
     <p><button id="crear">Generar recibos</button></p>
@@ -257,7 +258,7 @@ async function vInforme() {
     <div><span>TOTAL GENERAL</span><b class="big">${money(t.total)}</b></div><div><span>Pendiente</span><b>${money(t.pendiente)}</b></div></div>
     ${inf.sin_vincular.length ? `<div class="avisos">Sin vincular (no suman): ${inf.sin_vincular.map((s) => `${esc(s.nombre)} (${s.cant})`).join(', ')}</div>` : ''}
     <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Legajo</th><th>Categ.</th><th>Apellido y nombre</th><th>P/T</th><th class="c">Rec. chofer</th><th class="c">Rec. ayudante</th><th class="n">Total</th><th class="n">Liquidado</th><th class="n">Pendiente</th></tr></thead><tbody>
-    ${inf.filas.map((f) => `<tr><td>${esc(f.legajo ?? '')}</td><td>${f.puesto === 'CHOFER' ? 'Chofer' : 'Ayud.'}</td><td>${esc(f.nombre)}</td><td>${f.condicion ? (f.condicion === 'FIJO' ? 'P' : 'T') : '?'}</td>
+    ${inf.filas.map((f) => `<tr><td>${esc(f.legajo ?? '')}</td><td>${esc(puestoTexto(f.puesto))}</td><td>${esc(f.nombre)}</td><td>${f.condicion ? (f.condicion === 'FIJO' ? 'P' : 'T') : '?'}</td>
       <td class="c">${f.cant_chofer || ''}</td><td class="c">${f.cant_ayudante || ''}</td><td class="n">${money(f.total)}</td><td class="n">${money(f.liquidado + f.pagado_planilla)}</td><td class="n">${f.pendiente ? money(f.pendiente) : ''}</td></tr>`).join('')}
     <tr class="total"><td colspan="4">TOTAL</td><td class="c">${t.cant_chofer}</td><td class="c">${t.cant_ayudante}</td><td class="n">${money(t.total)}</td><td class="n">${money(t.liquidado + t.pagado_planilla)}</td><td class="n">${money(t.pendiente)}</td></tr>
     </tbody></table></div>`;
@@ -272,6 +273,11 @@ async function vEmpleados() {
   const [emps, sinv] = await Promise.all([api('/api/empleados'), api('/api/sin-vincular')]);
   const opts = emps.map((e) => `<option value="${e.id}">${esc(e.nombre)}${e.legajo ? ' (' + e.legajo + ')' : ''}</option>`).join('');
   main.innerHTML = `<h2>Empleados</h2>
+  <div class="card"><h3 style="margin-top:0">Importar Operaciones y Almacén</h3>
+    <p class="muted">Seleccioná el archivo preparado del Excel. Se agregan los faltantes y se completan legajos, conservando los datos de empleados existentes.</p>
+    <div class="row"><input type="file" id="importar-archivo" accept=".json,application/json"><button id="importar-empleados" class="sec">Importar empleados</button></div>
+    <p id="importar-resultado" role="status"></p>
+  </div>
   ${sinv.length ? `<div class="card"><h3 style="margin-top:0">Nombres de la planilla sin vincular</h3>
     <p class="muted">Elegí a qué empleado corresponde cada nombre. Se guarda como alias y se usa en todas las recargas.</p>
     <table><thead><tr><th>Nombre en planilla</th><th class="c">Recargas</th><th>Fechas</th><th>Vincular a</th></tr></thead><tbody>
@@ -283,19 +289,35 @@ async function vEmpleados() {
       <input type="hidden" id="eid">
       <label>Legajo<input type="number" id="leg" style="width:90px"></label>
       <label style="min-width:260px">Apellido, Nombre<input id="nom"></label>
-      <label>Puesto<select id="pue"><option value="CHOFER">Chofer</option><option value="AYUDANTE">Ayudante</option></select></label>
+      <label>Puesto<input id="pue" list="puestos" maxlength="100" placeholder="Elegir o escribir puesto"><datalist id="puestos">${[...new Set(['CHOFER', 'AYUDANTE', ...emps.map((e) => e.puesto)])].sort().map((p) => `<option value="${esc(p)}"></option>`).join('')}</datalist></label>
       <label>Condición<select id="con"><option value="">— sin dato —</option><option value="FIJO">Permanente</option><option value="TEMPORARIO">Temporario</option></select></label>
       <label style="flex:1;min-width:240px">Nombres en planilla (separados por coma)<input id="ali"></label>
       <label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="act" checked> Activo</label>
       <button id="guardar">Guardar</button><button class="sec" id="nuevo">Limpiar</button>
     </div></div>
   <div class="card"><div class="scroll"><table><thead><tr><th>Legajo</th><th>Nombre</th><th>Puesto</th><th>Condición</th><th>Nombres en planilla</th><th class="c">Recargas</th><th></th></tr></thead><tbody>
-  ${emps.map((e) => `<tr class="${e.activo ? '' : 'anulado'}"><td>${esc(e.legajo ?? '—')}</td><td>${esc(e.nombre)}</td><td>${e.puesto === 'CHOFER' ? 'Chofer' : 'Ayudante'}</td>
+  ${emps.map((e) => `<tr class="${e.activo ? '' : 'anulado'}"><td>${esc(e.legajo ?? '—')}</td><td>${esc(e.nombre)}</td><td>${esc(puestoTexto(e.puesto))}</td>
     <td>${e.condicion ? (e.condicion === 'FIJO' ? 'Permanente' : 'Temporario') : '<span class="chip err">falta</span>'}</td><td class="muted">${esc((e.alias || []).join(', '))}</td><td class="c">${e.recargas}</td>
     <td><button class="chico sec" data-ed="${e.id}">Editar</button> ${e.recargas ? '' : `<button class="chico peligro" data-del="${e.id}">Borrar</button>`}</td></tr>`).join('')}
   </tbody></table></div></div>`;
   const limpiar = () => { ['eid', 'leg', 'nom', 'ali'].forEach((k) => { $('#' + k).value = ''; }); $('#con').value = ''; $('#pue').value = 'CHOFER'; $('#act').checked = true; $('#ftit').textContent = 'Nuevo empleado'; };
   $('#nuevo').onclick = limpiar;
+  $('#importar-empleados').onclick = tryRun(async () => {
+    const archivo = $('#importar-archivo').files[0];
+    if (!archivo) throw new Error('Seleccioná el archivo JSON preparado');
+    if (archivo.size > 900000) throw new Error('El archivo es demasiado grande');
+    let empleados;
+    try { empleados = JSON.parse(await archivo.text()); } catch { throw new Error('El archivo no es un JSON válido'); }
+    if (!Array.isArray(empleados) || !empleados.length) throw new Error('El archivo no contiene empleados');
+    if (!window.confirm(`¿Importar ${empleados.length} empleados de Operaciones y Almacén? Se conservarán los registros existentes.`)) return;
+    const b = $('#importar-empleados'); b.disabled = true;
+    try {
+      const r = await api('/api/empleados/importar', { body: { empleados } });
+      await vEmpleados();
+      $('#importar-resultado').textContent = r.omitida ? 'Esta importación ya fue realizada.' :
+        `${r.agregados} empleados agregados · ${r.legajos_completados} legajos completados · ${r.existentes} ya existentes.${r.conflictos.length ? ' Revisar legajos con coincidencias ambiguas: ' + r.conflictos.join(', ') : ''}`;
+    } finally { b.disabled = false; }
+  });
   $$('[data-ed]').forEach((b) => {
     b.onclick = () => {
       const e = emps.find((x) => x.id === Number(b.dataset.ed));

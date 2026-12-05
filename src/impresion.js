@@ -71,7 +71,7 @@ function informeHTML(inf) {
     : '<tr><td colspan="3"><i>Sin tarifas cargadas para este mes</i></td></tr>';
   const filas = inf.filas.map((f) => `<tr>
     <td class="c">${esc(f.legajo ?? '')}</td>
-    <td>${f.puesto === 'CHOFER' ? 'Chofer' : 'Ayud.'}</td>
+    <td>${esc(({ CHOFER: 'Chofer', AYUDANTE: 'Ayud.' })[f.puesto] || f.puesto)}</td>
     <td>${esc(f.nombre)}</td>
     <td class="c">${f.condicion ? (f.condicion === 'FIJO' ? 'P' : 'T') : '?'}</td>
     <td class="c">${f.cant_chofer || ''}</td>
