@@ -41,3 +41,44 @@ tr.anulado td{color:#999;text-decoration:line-through}
 #toast div.err{background:#b42318}
 details summary{cursor:pointer;color:#1f3b57}
 .scroll{max-height:65vh;overflow:auto;border:1px solid #e3e8ee;border-radius:6px}
+
+/* Anotaciones */
+.notas-cabecera{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:4px 0 20px}
+.notas-cabecera h2{font-size:24px;margin:0 0 6px;color:#1f3b57}
+.notas-cabecera p{margin:0;color:#596a7e;line-height:1.5}
+.notas-ir-form{background:#1f3b57;color:#fff;text-decoration:none;padding:10px 16px;border-radius:7px;white-space:nowrap}
+.nota-editor{padding:22px;border-radius:12px;box-shadow:0 2px 6px #1f3b5706}
+.nota-editor label{font-size:13px;font-weight:500}
+.nota-editor input,.nota-editor select,.nota-editor textarea{padding:9px 11px}
+.nota-editor textarea{font-size:14px;line-height:1.65;resize:vertical;min-height:140px}
+.nota-zona-archivos{padding:14px;background:#f7f9fc;border:1px dashed #c6d1de;border-radius:8px;margin-top:14px}
+.nota-zona-archivos input{border:0;padding:8px 0;background:transparent;max-width:100%}
+.nota-zona-archivos p{margin:2px 0 0}
+.notas-filtros{display:flex;align-items:flex-end;gap:16px;margin:26px 0 16px}
+.notas-filtros label:first-child{flex:1}
+.notas-filtros input,.notas-filtros select{padding:9px 12px;min-height:39px}
+#nota-cantidad{font-size:12px;color:#596a7e;white-space:nowrap;padding-bottom:10px}
+.notas-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.nota-tarjeta{--nota-color:#52677d;--nota-fondo:#edf2f7;background:white;border:1px solid #dde3ea;border-top:4px solid var(--nota-color);border-radius:10px;padding:20px;min-width:0;box-shadow:0 2px 5px #1f3b5705}
+.nota-tarjeta[data-categoria="EMPLEADOS"]{--nota-color:#24627f;--nota-fondo:#eaf5fa}
+.nota-tarjeta[data-categoria="SINDICATO"]{--nota-color:#6c4b91;--nota-fondo:#f2ecf8}
+.nota-tarjeta[data-categoria="TARIFAS"]{--nota-color:#25694b;--nota-fondo:#eaf5ee}
+.nota-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:#596a7e}
+.nota-categoria{color:var(--nota-color);background:var(--nota-fondo);font-weight:600;border-radius:20px;padding:4px 10px}
+.nota-tarjeta .nota-titulo{font-size:19px;color:#1f3b57;line-height:1.35;margin:16px 0 12px;overflow-wrap:anywhere}
+.nota-contenido{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;color:#344457;font-size:14px}
+.nota-adjuntos{margin-top:20px;border-top:1px solid #edf0f4;padding-top:12px}
+.nota-adjuntos-titulo{font-size:12px;font-weight:600;color:#596a7e;margin:0 0 10px}
+.nota-adjuntos-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
+.nota-adjunto{min-width:0;border:1px solid #e1e7ee;border-radius:8px;padding:9px;background:#fafbfd}
+.nota-imagen{display:block;background:#fff;border-radius:5px;overflow:hidden;margin-bottom:8px}
+.nota-imagen img{display:block;width:100%;height:150px;object-fit:contain}
+.nota-archivo-icono{display:block;color:#596a7e;font-size:10px;font-weight:700;letter-spacing:1px;margin:4px 0 8px}
+.nota-descarga{color:#235e89;font-weight:500;line-height:1.4;overflow-wrap:anywhere;font-size:13px}
+.nota-tamano{display:block;font-size:11px;color:#596a7e;margin-top:5px}
+.nota-acciones{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #edf0f4;padding-top:14px;margin-top:20px}
+.nota-acciones button.chico{padding:6px 11px}
+.notas-vacio{grid-column:1/-1;border:1px dashed #c6d1de;border-radius:10px;padding:32px;text-align:center;color:#596a7e;background:#fff}
+.notas-vacio h3{margin:0 0 8px;color:#1f3b57}
+.nota-editor :focus-visible,.notas-filtros :focus-visible,.nota-tarjeta :focus-visible{outline:2px solid #3478a6;outline-offset:2px}
+@media(max-width:760px){.notas-grid{grid-template-columns:1fr}.notas-cabecera{align-items:flex-start;flex-direction:column}.notas-filtros{flex-wrap:wrap;gap:10px}.notas-filtros label:first-child{flex-basis:100%}.nota-editor,.nota-tarjeta{padding:16px}.nota-editor .row>label{flex:1;min-width:140px}}

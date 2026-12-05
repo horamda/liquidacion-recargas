@@ -2,18 +2,18 @@
 async function vAnotaciones() {
   const categorias = { GENERAL: 'General', EMPLEADOS: 'Empleados', SINDICATO: 'Sindicato', TARIFAS: 'Tarifas' };
   const opciones = Object.entries(categorias).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
-  main.innerHTML = `<h2>Anotaciones y observaciones</h2>
-    <form class="card" id="nota-form"><h3 id="nota-encabezado" style="margin-top:0">Nueva anotación</h3><input type="hidden" id="nota-id">
+  main.innerHTML = `<div class="notas-cabecera"><div><h2>Anotaciones y observaciones</h2><p>Empleados, acuerdos y tarifas: toda la información en un solo lugar.</p></div><a class="notas-ir-form" href="#nota-form" id="nota-nueva">+ Nueva anotación</a></div>
+    <form class="card nota-editor" id="nota-form"><h3 id="nota-encabezado" style="margin-top:0">Nueva anotación</h3><input type="hidden" id="nota-id">
       <div class="row"><label>Fecha<input required type="date" id="nota-fecha" value="${CFG.hoy}"></label>
       <label>Categoría<select id="nota-categoria">${opciones}</select></label>
       <label style="flex:1;min-width:200px">Título<input required maxlength="200" id="nota-titulo" placeholder="Ej.: Alta de empleado, acuerdo sindical, revisión de tarifas"></label></div>
       <label style="margin-top:10px">Observaciones<textarea required maxlength="20000" rows="5" id="nota-texto" placeholder="Escribí aquí los detalles..."></textarea></label>
-      <label style="margin-top:10px">Imágenes o archivos adjuntos<input type="file" multiple id="nota-archivos"></label>
-      <p class="muted">Hasta 5 archivos por anotación, de hasta 5 MB cada uno. Las imágenes JPG, PNG, GIF y WebP se muestran en la nota; los demás archivos se descargan.</p>
+      <div class="nota-zona-archivos"><label>Imágenes o archivos adjuntos<input type="file" multiple id="nota-archivos"></label>
+      <p class="muted">Hasta 5 archivos de 5 MB cada uno. Las imágenes se muestran en la nota.</p></div>
       <div id="nota-adjuntos-existentes"></div>
       <div class="row" style="margin-top:10px"><button id="nota-guardar" type="submit">Guardar anotación</button><button class="sec" id="nota-cancelar" type="button">Limpiar / Cancelar edición</button></div>
     </form>
-    <div class="card"><div class="row"><label style="flex:1">Buscar<input type="search" id="nota-buscar" placeholder="Buscar en títulos y observaciones"></label><label>Categoría<select id="nota-filtro"><option value="">Todas</option>${opciones}</select></label></div><p class="muted" id="nota-cantidad"></p><div id="nota-lista"></div></div>`;
+    <section class="notas-archivo"><div class="notas-filtros"><label>Buscar anotaciones<input type="search" id="nota-buscar" placeholder="Título, empleado, acuerdo…"></label><label>Categoría<select id="nota-filtro"><option value="">Todas</option>${opciones}</select></label><span id="nota-cantidad" role="status"></span></div><div class="notas-grid" id="nota-lista"></div></section>`;
   let notas = [];
   const normalizar = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
   function limpiar() {
@@ -25,14 +25,16 @@ async function vAnotaciones() {
     const q = normalizar($('#nota-buscar').value.trim()), cat = $('#nota-filtro').value;
     const visibles = notas.filter((n) => (!cat || n.categoria === cat) && normalizar(n.titulo + ' ' + n.observaciones).includes(q));
     $('#nota-cantidad').textContent = `${visibles.length} anotación(es)`;
-    $('#nota-lista').innerHTML = visibles.length ? visibles.map((n) => `<article style="border-top:1px solid #dde3ea;padding:12px 0">
-      <div class="row" style="justify-content:space-between"><div><span class="muted">${fecha(n.fecha)} · ${categorias[n.categoria]}</span><h3 style="margin:4px 0">${esc(n.titulo)}</h3></div>
-      <div><button type="button" class="sec chico" data-nota-editar="${n.id}">Editar</button> <button type="button" class="peligro chico" data-nota-eliminar="${n.id}">Eliminar</button></div></div>
-      <div style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px">${esc(n.observaciones)}</div>
-      <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:10px">${(n.adjuntos || []).map((a) => `<div style="max-width:100%;overflow-wrap:anywhere">
-        ${a.tipo.startsWith('image/') ? `<a href="/api/anotaciones/adjuntos/${a.id}" target="_blank" rel="noopener"><img src="/api/anotaciones/adjuntos/${a.id}" alt="${esc(a.nombre)}" loading="lazy" style="display:block;max-width:100%;width:auto;max-height:220px;border:1px solid #dde3ea;border-radius:5px;margin-bottom:4px"></a>` : ''}
-        <a href="/api/anotaciones/adjuntos/${a.id}?descargar=1">Descargar ${esc(a.nombre)}</a> <span class="muted">(${Math.ceil(a.tamano / 1024)} KB)</span>
-      </div>`).join('')}</div></article>`).join('') : '<p>No hay anotaciones para este filtro.</p>';
+    $('#nota-lista').innerHTML = visibles.length ? visibles.map((n) => `<article class="nota-tarjeta" data-categoria="${esc(n.categoria)}">
+      <div class="nota-meta"><span class="nota-categoria">${categorias[n.categoria]}</span><time datetime="${esc(n.fecha)}">${fecha(n.fecha)}</time></div>
+      <h3 class="nota-titulo">${esc(n.titulo)}</h3>
+      <div class="nota-contenido">${esc(n.observaciones)}</div>
+      ${(n.adjuntos || []).length ? `<div class="nota-adjuntos"><p class="nota-adjuntos-titulo">Adjuntos · ${n.adjuntos.length}</p><div class="nota-adjuntos-grid">${n.adjuntos.map((a) => `<div class="nota-adjunto">
+        ${a.tipo.startsWith('image/') ? `<a class="nota-imagen" href="/api/anotaciones/adjuntos/${a.id}" target="_blank" rel="noopener" title="Abrir imagen completa"><img src="/api/anotaciones/adjuntos/${a.id}" alt="${esc(a.nombre)}" loading="lazy"></a>` : '<span class="nota-archivo-icono" aria-hidden="true">ARCHIVO</span>'}
+        <a class="nota-descarga" href="/api/anotaciones/adjuntos/${a.id}?descargar=1" title="Descargar ${esc(a.nombre)}">${esc(a.nombre)}</a><span class="nota-tamano">${Math.ceil(a.tamano / 1024)} KB · Descargar</span>
+      </div>`).join('')}</div></div>` : ''}
+      <footer class="nota-acciones"><button type="button" class="sec chico" data-nota-editar="${n.id}">Editar anotación</button><button type="button" class="peligro chico" data-nota-eliminar="${n.id}">Eliminar</button></footer>
+      </article>`).join('') : '<div class="notas-vacio"><h3>No hay anotaciones para mostrar</h3><p>Agregá una nota o probá con otra búsqueda.</p></div>';
     $$('[data-nota-editar]').forEach((b) => { b.onclick = () => {
       const n = notas.find((x) => x.id === Number(b.dataset.notaEditar));
       for (const [campo, valor] of Object.entries({ id: n.id, fecha: n.fecha, categoria: n.categoria, titulo: n.titulo, texto: n.observaciones })) $('#nota-' + campo).value = valor;
@@ -68,5 +70,6 @@ async function vAnotaciones() {
     } finally { b.disabled = false; }
   });
   $('#nota-cancelar').onclick = limpiar; $('#nota-buscar').oninput = mostrar; $('#nota-filtro').onchange = mostrar;
+  $('#nota-nueva').onclick = (e) => { e.preventDefault(); limpiar(); $('#nota-form').scrollIntoView({ behavior: 'smooth' }); $('#nota-titulo').focus(); };
   await cargar();
 }
