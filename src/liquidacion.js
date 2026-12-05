@@ -144,11 +144,13 @@ async function confirmar(viernes, { excluir = [] } = {}) {
 // Anula una liquidación: anula sus recibos y deja las recargas pendientes de nuevo
 async function anular(liquidacionId) {
   return tx(async (client) => {
+    await client.query('LOCK TABLE liquidaciones IN EXCLUSIVE MODE');
     const { rows: [liq] } = await client.query('SELECT * FROM liquidaciones WHERE id=$1 FOR UPDATE', [liquidacionId]);
     if (!liq) throw new Error('Liquidación inexistente');
     if (liq.anulada) throw new Error('La liquidación ya estaba anulada');
     await client.query('UPDATE liquidaciones SET anulada=TRUE WHERE id=$1', [liquidacionId]);
     await client.query('UPDATE recibos SET anulado=TRUE WHERE liquidacion_id=$1', [liquidacionId]);
+    await client.query('UPDATE otros_movimientos SET liquidacion_id=NULL, recibo_id=NULL WHERE liquidacion_id=$1', [liquidacionId]);
     await client.query(
       'UPDATE recarga_personas SET liquidacion_id=NULL, recibo_id=NULL, condicion=NULL, importe=NULL WHERE liquidacion_id=$1',
       [liquidacionId],

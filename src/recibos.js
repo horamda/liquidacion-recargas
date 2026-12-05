@@ -39,6 +39,7 @@ async function crearOtros({ fecha, sucursal_id, concepto, detalle, items }) {
 async function anularRecibo(id) {
   const { rows: [r] } = await pool.query('SELECT * FROM recibos WHERE id=$1', [id]);
   if (!r) throw new Error('Recibo inexistente');
+  if (r.liquidacion_id) throw new Error('Este recibo se anula desde su liquidación semanal');
   if (r.tipo === 'RECARGAS') throw new Error('Los recibos de recargas se anulan anulando la liquidación completa');
   await pool.query('UPDATE recibos SET anulado=TRUE WHERE id=$1', [id]);
   return { ok: true };

@@ -91,6 +91,21 @@ CREATE TABLE IF NOT EXISTS recarga_personas (
   UNIQUE (recarga_id, posicion)
 );
 CREATE INDEX IF NOT EXISTS rp_pendientes_idx ON recarga_personas(liquidacion_id) WHERE liquidacion_id IS NULL;
+ALTER TABLE liquidaciones ADD COLUMN IF NOT EXISTS tipo TEXT NOT NULL DEFAULT 'RECARGAS';
+CREATE TABLE IF NOT EXISTS otros_movimientos (
+  id SERIAL PRIMARY KEY,
+  fecha DATE NOT NULL,
+  empleado_id INT NOT NULL REFERENCES empleados(id),
+  sucursal_id INT NOT NULL REFERENCES sucursales(id),
+  concepto TEXT NOT NULL,
+  importe NUMERIC(14,2) NOT NULL CHECK (importe > 0),
+  detalle TEXT NOT NULL DEFAULT '',
+  liquidacion_id INT REFERENCES liquidaciones(id),
+  recibo_id INT REFERENCES recibos(id),
+  creado TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK ((liquidacion_id IS NULL) = (recibo_id IS NULL))
+);
+CREATE INDEX IF NOT EXISTS otros_pendientes_idx ON otros_movimientos(fecha) WHERE liquidacion_id IS NULL;
 `;
 
 const CONFIG_INICIAL = {

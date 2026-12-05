@@ -91,7 +91,7 @@ async function calcular() {
   }
 }
 async function historial() {
-  const ls = await api('/api/liquidaciones');
+  const ls = (await api('/api/liquidaciones')).filter((l) => l.tipo !== 'OTROS');
   $('#hist').innerHTML = ls.length ? `<table><thead><tr><th>#</th><th>Viernes de pago</th><th>Período</th><th class="c">Recibos</th><th>Números</th><th class="n">Total</th><th></th></tr></thead><tbody>
     ${ls.map((l) => `<tr class="${l.anulada ? 'anulado' : ''}"><td>${l.id}</td><td>${fecha(l.fecha_pago)}</td><td>${fecha(l.desde)} → ${fecha(l.hasta)}</td>
       <td class="c">${l.recibos}</td><td>${l.desde_numero ?? ''}${l.hasta_numero !== l.desde_numero ? ' a ' + l.hasta_numero : ''}</td><td class="n">${money(l.total)}</td>
@@ -164,7 +164,7 @@ async function vRecibos() {
       <td>${esc(r.empleado)} <span class="muted">${esc(r.legajo ?? '')}</span></td><td>${esc(r.sucursal)}</td>
       <td>${esc(r.concepto)}<div class="muted">${esc(r.detalle)}</div></td><td class="n">${money(r.importe)}</td>
       <td><button class="chico sec" data-imp="${r.id}">Imprimir</button>
-      ${!r.anulado && r.tipo === 'OTRO' ? `<button class="chico peligro" data-anu="${r.id}">Anular</button>` : ''}</td></tr>`).join('')}
+      ${!r.anulado && r.tipo === 'OTRO' && !r.liquidacion_id ? `<button class="chico peligro" data-anu="${r.id}">Anular</button>` : ''}</td></tr>`).join('')}
     </tbody></table></div>`;
     $('#all').onchange = (e) => $$('.sel').forEach((c) => { c.checked = e.target.checked; });
     $$('[data-imp]').forEach((b) => { b.onclick = () => abrir(`/imprimir/recibos?ids=${b.dataset.imp}${$('#dup').checked ? '&copias=2' : ''}`); });
@@ -186,7 +186,7 @@ async function vRecibos() {
 }
 
 // ================= Otros conceptos =================
-async function vOtros() {
+async function vDirectos() {
   const emps = (await api('/api/empleados')).filter((e) => e.activo);
   main.innerHTML = `<h2>Recibos por otros conceptos</h2>
   <div class="card">
@@ -409,7 +409,7 @@ async function vConfig() {
 }
 
 // ================= Router =================
-const VISTAS = { liquidacion: vLiquidacion, recargas: vRecargas, recibos: vRecibos, otros: vOtros, informe: vInforme, empleados: vEmpleados, tarifas: vTarifas, config: vConfig };
+const VISTAS = { liquidacion: vLiquidacion, recargas: vRecargas, recibos: vRecibos, otros: vOtros, directos: vDirectos, informe: vInforme, empleados: vEmpleados, tarifas: vTarifas, config: vConfig };
 async function route() {
   const k = (location.hash || '#liquidacion').slice(1);
   $$('#nav a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + k));
