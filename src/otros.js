@@ -1,6 +1,6 @@
 const { pool, tx } = require('./db');
 const { reservarNumeros } = require('./config');
-const { periodoSemana, fechaLarga } = require('./util');
+const { sumarDias, fechaLarga } = require('./util');
 
 function validar(b) {
   const fecha = String(b.fecha || '');
@@ -39,7 +39,9 @@ async function listar() {
 }
 
 async function calcular(viernes, client = pool) {
-  const { desde, hasta } = periodoSemana(viernes);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(viernes || '') || !Number.isFinite(Date.parse(viernes)) || new Date(viernes).toISOString().slice(0, 10) !== viernes) throw new Error('Fecha de pago inválida');
+  const hasta = viernes;
+  const desde = sumarDias(hasta, -6);
   const { rows } = await client.query(`SELECT m.*, e.nombre AS empleado, e.legajo FROM otros_movimientos m
     JOIN empleados e ON e.id=m.empleado_id WHERE m.liquidacion_id IS NULL AND m.fecha <= $1
     ORDER BY m.fecha, m.id`, [hasta]);
@@ -71,7 +73,7 @@ async function confirmar(viernes, excluir = []) {
     for (const [n, it] of items.entries()) {
       const detalle = it.lineas.map((m) => `${fechaLarga(m.fecha)}: ${m.concepto} $${Number(m.importe).toFixed(2)}${m.detalle ? ' — ' + m.detalle : ''}`).join('\n');
       const { rows: [r] } = await client.query(`INSERT INTO recibos(numero, fecha, empleado_id, sucursal_id, importe, concepto, detalle, tipo, liquidacion_id, lote)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,'OTRO',$8,$9) RETURNING *`, [numeros[n], viernes, it.empleado_id, it.sucursal_id, it.importe, `Otros conceptos - semana del ${fechaLarga(prev.desde)} al ${fechaLarga(prev.hasta)}`, detalle, liquidacion.id, `LIQ-${liquidacion.id}`]);
+        VALUES ($1,$2,$3,$4,$5,$6,$7,'OTRO',$8,$9) RETURNING *`, [numeros[n], viernes, it.empleado_id, it.sucursal_id, it.importe, `Otros conceptos - pendientes hasta el ${fechaLarga(prev.hasta)}`, detalle, liquidacion.id, `LIQ-${liquidacion.id}`]);
       await client.query('UPDATE otros_movimientos SET liquidacion_id=$1, recibo_id=$2 WHERE id=ANY($3::int[])', [liquidacion.id, r.id, it.lineas.map((m) => m.id)]);
       recibos.push(r);
     }

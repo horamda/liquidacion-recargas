@@ -43,7 +43,11 @@ test('otros conceptos: circuito completo en PostgreSQL de prueba', { skip: !proc
     await otros.guardar(null, { ...base, fecha: '2026-11-30' });
     await otros.guardar(null, { ...base, fecha: '2026-12-05' });
     assert.equal((await otros.calcular('2026-12-04')).total, 100000, 'Incluye noviembre aunque la fecha de inicio sea diciembre');
-    await assert.rejects(otros.calcular('2026-12-03'), /viernes/);
+    assert.equal((await otros.calcular('2026-12-03')).total, 100000);
+    assert.equal((await otros.calcular('2026-12-05')).total, 140000, 'Incluye el sábado seleccionado');
+    await assert.rejects(otros.calcular('2026-02-30'), /Fecha de pago/);
+    await assert.rejects(otros.calcular(''), /Fecha de pago/);
+    await assert.rejects(liq.calcular('2026-12-05'), /viernes/, 'Recargas mantiene el viernes obligatorio');
     await assert.rejects(otros.confirmar('2026-12-04', [`${e.id}|1`]), /pendientes/);
     const resultados = await Promise.allSettled([otros.confirmar('2026-12-04'), otros.confirmar('2026-12-04')]);
     assert.equal(resultados.filter((r) => r.status === 'fulfilled').length, 1, 'No se paga dos veces en paralelo');
@@ -65,6 +69,13 @@ test('otros conceptos: circuito completo en PostgreSQL de prueba', { skip: !proc
     assert.ok(nuevo.recibos[0].numero > pago.recibos[0].numero);
     assert.equal((await otros.calcular('2026-12-11')).total, 40000, 'Pendientes hasta el siguiente viernes');
     assert.equal((await otros.listar()).filter((m) => m.liquidacion_id).length, 3);
+    await otros.guardar(null, { ...base, fecha: '2026-12-06', importe: 5000 });
+    const sabado = await otros.confirmar('2026-12-05');
+    assert.equal(sabado.liquidacion.fecha_pago, '2026-12-05');
+    assert.equal(sabado.recibos[0].fecha, '2026-12-05');
+    assert.equal(sabado.recibos[0].importe, 40000);
+    assert.equal((await otros.calcular('2026-12-05')).total, 0);
+    assert.equal((await otros.calcular('2026-12-06')).total, 5000, 'No paga fechas posteriores al corte');
     const { app } = require('../src/server');
     const server = app.listen(0, '127.0.0.1');
     await new Promise((resolve) => server.once('listening', resolve));

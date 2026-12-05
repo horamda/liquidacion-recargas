@@ -18,11 +18,25 @@ async function vOtros() {
     </div></form>
     <div class="card"><div class="row"><label>Buscar empleado o concepto<input id="obuscar"></label><label>Estado<select id="oestado"><option value="pendiente">Pendientes</option><option value="todos">Todos</option><option value="liquidado">Liquidados</option></select></label></div><div id="olist"></div></div>
     <h2>Liquidación semanal de otros conceptos</h2>
-    <p>Incluye todos los pendientes hasta el viernes elegido, sin límite de antigüedad. Un recibo por empleado y sucursal.</p>
-    <div class="card"><div class="row"><label>Viernes de pago<input type="date" id="oviernes" value="${CFG.viernes}"></label><button id="ocalc">Calcular</button></div><div id="oprev"></div></div>
+    <p>Incluye todos los pendientes hasta la fecha de pago elegida inclusive, sin límite de antigüedad. Por defecto se paga los viernes; podés confirmar otra fecha. Un recibo por empleado y sucursal.</p>
+    <div class="card"><div class="row"><label>Fecha de pago<input type="date" id="oviernes" value="${CFG.viernes}"></label><button id="ocalc">Calcular</button></div><div id="oprev"></div></div>
     <h3>Liquidaciones de otros conceptos</h3><div class="card" id="ohist"></div>`;
   $('#osuc').value = CFG.config.sucursal_por_defecto;
   let movimientos = [];
+  let fechaAceptada = CFG.viernes;
+  let solicitudPreview = 0;
+  function aceptarFecha() {
+    const valor = $('#oviernes').value;
+    if (!valor) throw new Error('Elegí la fecha de pago');
+    if (valor !== fechaAceptada && new Date(valor + 'T00:00:00Z').getUTCDay() !== 5) {
+      if (!window.confirm(`El ${fecha(valor)} no es viernes. ¿Querés cambiar la fecha de pago y procesar todos los pendientes hasta ese día inclusive?`)) {
+        $('#oviernes').value = fechaAceptada;
+        return false;
+      }
+    }
+    fechaAceptada = valor;
+    return true;
+  }
   function opciones(nombre = '') {
     $('#ocon').innerHTML = '<option value="">Elegir concepto</option>' + conceptos.map((c) => `<option value="${esc(c.nombre)}">${esc(c.nombre)}</option>`).join('');
     // Permite conservar el texto de una carga anterior aunque se haya quitado del catálogo.
@@ -72,13 +86,19 @@ async function vOtros() {
     }); });
   }
   async function preview() {
+    if (!aceptarFecha()) return;
     const viernes = $('#oviernes').value;
+    const solicitud = ++solicitudPreview;
     $('#oprev').innerHTML = 'Calculando…';
-    const p = await api('/api/otros-liquidaciones/preview?viernes=' + encodeURIComponent(viernes));
+    let p;
+    try { p = await api('/api/otros-liquidaciones/preview?viernes=' + encodeURIComponent(viernes)); }
+    catch (e) { if (solicitud === solicitudPreview) $('#oprev').textContent = e.message; throw e; }
+    if (solicitud !== solicitudPreview || viernes !== $('#oviernes').value) return;
     $('#oprev').innerHTML = `<table><thead><tr><th>Incluir</th><th>Empleado</th><th>Sucursal</th><th>Detalle</th><th>Importe</th></tr></thead><tbody>${p.items.map((i) => `<tr><td><input type="checkbox" checked class="oinc" data-key="${i.empleado_id}|${i.sucursal_id}" data-importe="${i.importe}"></td><td>${esc(i.empleado)}</td><td>${esc(sucNombre(i.sucursal_id))}</td><td>${i.lineas.map((l) => `<div>${fecha(l.fecha)} · ${esc(l.concepto)} · ${money(l.importe)}${l.detalle ? ' · ' + esc(l.detalle) : ''}</div>`).join('')}</td><td>${money(i.importe)}</td></tr>`).join('')}</tbody></table><p>Total seleccionado: <strong id="ototal">${money(p.total)}</strong></p>${p.items.length ? '<button id="oconfirm">Confirmar liquidación</button>' : '<p>No hay conceptos pendientes para este período.</p>'}`;
     const total = () => $$('.oinc').filter((c) => c.checked).reduce((s, c) => s + Number(c.dataset.importe), 0);
     $$('.oinc').forEach((c) => { c.onchange = () => { $('#ototal').textContent = money(total()); }; });
     if ($('#oconfirm')) $('#oconfirm').onclick = tryRun(async () => {
+      if (viernes !== $('#oviernes').value) throw new Error('La fecha cambió. Volvé a calcular.');
       if (!total()) throw new Error('Seleccioná al menos un empleado');
       if (!window.confirm(`¿Liquidar otros conceptos del ${fecha(viernes)} por ${money(total())}?`)) return;
       const b = $('#oconfirm'); b.disabled = true;
@@ -107,6 +127,10 @@ async function vOtros() {
   });
   $('#ocancel').onclick = limpiar; $('#obuscar').oninput = dibujar; $('#oestado').onchange = dibujar;
   $('#ocalc').onclick = tryRun(preview);
-  $('#oviernes').onchange = () => { $('#oprev').innerHTML = 'Presioná Calcular para ver este período.'; };
+  $('#oviernes').onchange = tryRun(async () => {
+    solicitudPreview++;
+    $('#oprev').textContent = 'Presioná Calcular para ver este período.';
+    if (aceptarFecha()) await preview();
+  });
   await actualizar();
 }
