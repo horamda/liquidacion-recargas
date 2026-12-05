@@ -57,7 +57,7 @@ async function calcular() {
   const filas = p.items.map((i) => `<tr>
     <td class="c"><input type="checkbox" class="inc" data-k="${i.empleado_id}|${i.sucursal_id}" checked></td>
     <td>${esc(i.legajo ?? '—')}</td><td>${esc(i.empleado)}</td><td>${esc(sucNombre(i.sucursal_id))}</td>
-    <td>${i.condicion === 'FIJO' ? 'Fijo' : 'Temporario'}</td>
+    <td>${i.condicion === 'FIJO' ? 'Permanente' : 'Temporario'}</td>
     <td class="c">${i.cant_chofer || ''}</td><td class="c">${i.cant_ayudante || ''}</td>
     <td class="c">${i.atrasadas ? `<span class="chip pend">${i.atrasadas} atrasada(s)</span>` : ''}</td>
     <td class="n imp" data-v="${i.importe}">${money(i.importe)}</td>
@@ -256,8 +256,8 @@ async function vInforme() {
     <div><span>Total chofer</span><b>${money(t.total_chofer)}</b></div><div><span>Total ayudantes</span><b>${money(t.total_ayudante)}</b></div>
     <div><span>TOTAL GENERAL</span><b class="big">${money(t.total)}</b></div><div><span>Pendiente</span><b>${money(t.pendiente)}</b></div></div>
     ${inf.sin_vincular.length ? `<div class="avisos">Sin vincular (no suman): ${inf.sin_vincular.map((s) => `${esc(s.nombre)} (${s.cant})`).join(', ')}</div>` : ''}
-    <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Legajo</th><th>Categ.</th><th>Apellido y nombre</th><th>F/T</th><th class="c">Rec. chofer</th><th class="c">Rec. ayudante</th><th class="n">Total</th><th class="n">Liquidado</th><th class="n">Pendiente</th></tr></thead><tbody>
-    ${inf.filas.map((f) => `<tr><td>${esc(f.legajo ?? '')}</td><td>${f.puesto === 'CHOFER' ? 'Chofer' : 'Ayud.'}</td><td>${esc(f.nombre)}</td><td>${f.condicion ? f.condicion[0] : '?'}</td>
+    <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Legajo</th><th>Categ.</th><th>Apellido y nombre</th><th>P/T</th><th class="c">Rec. chofer</th><th class="c">Rec. ayudante</th><th class="n">Total</th><th class="n">Liquidado</th><th class="n">Pendiente</th></tr></thead><tbody>
+    ${inf.filas.map((f) => `<tr><td>${esc(f.legajo ?? '')}</td><td>${f.puesto === 'CHOFER' ? 'Chofer' : 'Ayud.'}</td><td>${esc(f.nombre)}</td><td>${f.condicion ? (f.condicion === 'FIJO' ? 'P' : 'T') : '?'}</td>
       <td class="c">${f.cant_chofer || ''}</td><td class="c">${f.cant_ayudante || ''}</td><td class="n">${money(f.total)}</td><td class="n">${money(f.liquidado + f.pagado_planilla)}</td><td class="n">${f.pendiente ? money(f.pendiente) : ''}</td></tr>`).join('')}
     <tr class="total"><td colspan="4">TOTAL</td><td class="c">${t.cant_chofer}</td><td class="c">${t.cant_ayudante}</td><td class="n">${money(t.total)}</td><td class="n">${money(t.liquidado + t.pagado_planilla)}</td><td class="n">${money(t.pendiente)}</td></tr>
     </tbody></table></div>`;
@@ -284,14 +284,14 @@ async function vEmpleados() {
       <label>Legajo<input type="number" id="leg" style="width:90px"></label>
       <label style="min-width:260px">Apellido, Nombre<input id="nom"></label>
       <label>Puesto<select id="pue"><option value="CHOFER">Chofer</option><option value="AYUDANTE">Ayudante</option></select></label>
-      <label>Condición<select id="con"><option value="">— sin dato —</option><option value="FIJO">Fijo</option><option value="TEMPORARIO">Temporario</option></select></label>
+      <label>Condición<select id="con"><option value="">— sin dato —</option><option value="FIJO">Permanente</option><option value="TEMPORARIO">Temporario</option></select></label>
       <label style="flex:1;min-width:240px">Nombres en planilla (separados por coma)<input id="ali"></label>
       <label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="act" checked> Activo</label>
       <button id="guardar">Guardar</button><button class="sec" id="nuevo">Limpiar</button>
     </div></div>
   <div class="card"><div class="scroll"><table><thead><tr><th>Legajo</th><th>Nombre</th><th>Puesto</th><th>Condición</th><th>Nombres en planilla</th><th class="c">Recargas</th><th></th></tr></thead><tbody>
   ${emps.map((e) => `<tr class="${e.activo ? '' : 'anulado'}"><td>${esc(e.legajo ?? '—')}</td><td>${esc(e.nombre)}</td><td>${e.puesto === 'CHOFER' ? 'Chofer' : 'Ayudante'}</td>
-    <td>${e.condicion ? (e.condicion === 'FIJO' ? 'Fijo' : 'Temporario') : '<span class="chip err">falta</span>'}</td><td class="muted">${esc((e.alias || []).join(', '))}</td><td class="c">${e.recargas}</td>
+    <td>${e.condicion ? (e.condicion === 'FIJO' ? 'Permanente' : 'Temporario') : '<span class="chip err">falta</span>'}</td><td class="muted">${esc((e.alias || []).join(', '))}</td><td class="c">${e.recargas}</td>
     <td><button class="chico sec" data-ed="${e.id}">Editar</button> ${e.recargas ? '' : `<button class="chico peligro" data-del="${e.id}">Borrar</button>`}</td></tr>`).join('')}
   </tbody></table></div></div>`;
   const limpiar = () => { ['eid', 'leg', 'nom', 'ali'].forEach((k) => { $('#' + k).value = ''; }); $('#con').value = ''; $('#pue').value = 'CHOFER'; $('#act').checked = true; $('#ftit').textContent = 'Nuevo empleado'; };
@@ -336,7 +336,7 @@ async function vTarifas() {
     <label>Mes<select id="tm">${MESES.map((n, i) => `<option value="${i + 1}" ${i + 1 === m ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label>Año<input type="number" id="ty" value="${y}" style="width:90px"></label>
     <label>Tipo<select id="tr"><option value="CHOFER">Chofer</option><option value="AYUDANTE">Ayudante</option></select></label>
-    <label>Estado<select id="tc"><option value="FIJO">Fijo</option><option value="TEMPORARIO">Temporario</option></select></label>
+    <label>Estado<select id="tc"><option value="FIJO">Permanente</option><option value="TEMPORARIO">Temporario</option></select></label>
     <label>Importe<input type="number" id="ti" step="0.01" min="0" style="width:140px"></label>
     <button id="tg">Guardar</button><button class="sec" id="tl">Limpiar</button>
   </div>
@@ -347,7 +347,7 @@ async function vTarifas() {
     <label>A (mes/año)<span><input type="number" id="cm2" min="1" max="12" style="width:60px"> / <input type="number" id="cy2" style="width:80px"></span></label>
     <button class="sec" id="cop">Copiar</button></div></div>
   <div class="card"><table><thead><tr><th>Período</th><th>Tipo</th><th>Estado</th><th class="n">Importe</th><th></th></tr></thead><tbody>
-  ${ts.map((t) => `<tr><td>${MESES[t.mes - 1]} ${t.anio}</td><td>${t.rol === 'CHOFER' ? 'Chofer' : 'Ayudante'}</td><td>${t.condicion === 'FIJO' ? 'Fijo' : 'Temporario'}</td><td class="n">${money(t.importe)}</td>
+  ${ts.map((t) => `<tr><td>${MESES[t.mes - 1]} ${t.anio}</td><td>${t.rol === 'CHOFER' ? 'Chofer' : 'Ayudante'}</td><td>${t.condicion === 'FIJO' ? 'Permanente' : 'Temporario'}</td><td class="n">${money(t.importe)}</td>
     <td><button class="chico sec" data-ed="${t.id}">Editar</button> <button class="chico peligro" data-del="${t.id}">Borrar</button></td></tr>`).join('')}
   </tbody></table></div>`;
   $('#tl').onclick = () => vTarifas();

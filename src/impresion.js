@@ -67,13 +67,13 @@ function reciboHTML(r, copia) {
 function informeHTML(inf) {
   const t = inf.totales;
   const tarifas = inf.tarifas.length
-    ? inf.tarifas.map((x) => `<tr><td>${x.rol === 'CHOFER' ? 'Chofer' : 'Ayudante'}</td><td>${x.condicion === 'FIJO' ? 'Fijo' : 'Temporario'}</td><td class="n">${esc(moneda(x.importe))}</td></tr>`).join('')
+    ? inf.tarifas.map((x) => `<tr><td>${x.rol === 'CHOFER' ? 'Chofer' : 'Ayudante'}</td><td>${x.condicion === 'FIJO' ? 'Permanente' : 'Temporario'}</td><td class="n">${esc(moneda(x.importe))}</td></tr>`).join('')
     : '<tr><td colspan="3"><i>Sin tarifas cargadas para este mes</i></td></tr>';
   const filas = inf.filas.map((f) => `<tr>
     <td class="c">${esc(f.legajo ?? '')}</td>
     <td>${f.puesto === 'CHOFER' ? 'Chofer' : 'Ayud.'}</td>
     <td>${esc(f.nombre)}</td>
-    <td class="c">${f.condicion ? (f.condicion === 'FIJO' ? 'F' : 'T') : '?'}</td>
+    <td class="c">${f.condicion ? (f.condicion === 'FIJO' ? 'P' : 'T') : '?'}</td>
     <td class="c">${f.cant_chofer || ''}</td>
     <td class="c">${f.cant_ayudante || ''}</td>
     <td class="n">${esc(moneda(f.total))}</td>
@@ -99,7 +99,7 @@ function informeHTML(inf) {
 <table>
  <thead>
   <tr class="cab"><td colspan="4" class="c">${esc(titulo.toUpperCase())}</td><td class="c">${t.cant_chofer}</td><td class="c">${t.cant_ayudante}</td><td class="c">${t.cant_chofer + t.cant_ayudante}</td><td></td></tr>
-  <tr><th>Legajo</th><th>Categ.</th><th>Apellido y nombre</th><th>F/T</th><th>Recargas chofer</th><th>Recargas ayudantes</th><th>Total</th><th>Pendiente</th></tr>
+  <tr><th>Legajo</th><th>Categ.</th><th>Apellido y nombre</th><th>P/T</th><th>Recargas chofer</th><th>Recargas ayudantes</th><th>Total</th><th>Pendiente</th></tr>
   <tr><td colspan="4" class="n"><b>TOTAL</b></td><td class="n">${esc(moneda(t.total_chofer))}</td><td class="n">${esc(moneda(t.total_ayudante))}</td><td class="n"><b>${esc(moneda(t.total))}</b></td><td class="n">${esc(moneda(t.pendiente))}</td></tr>
  </thead>
  <tbody>${filas || '<tr><td colspan="8" class="c"><i>Sin recargas en el mes</i></td></tr>'}</tbody>

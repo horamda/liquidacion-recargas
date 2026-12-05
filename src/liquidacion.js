@@ -48,7 +48,7 @@ async function calcular(viernes, client = pool) {
       continue;
     }
     if (!p.condicion) {
-      avisos.push({ tipo: 'sin_condicion', nombre: p.empleado, texto: `${p.empleado} no tiene condición (Fijo/Temporario) cargada — ${ref}` });
+      avisos.push({ tipo: 'sin_condicion', nombre: p.empleado, texto: `${p.empleado} no tiene condición (Permanente/Temporario) cargada — ${ref}` });
       continue;
     }
     const t = tarifa(p.fecha, p.rol, p.condicion);
