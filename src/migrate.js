@@ -121,6 +121,14 @@ CREATE TABLE IF NOT EXISTS anotaciones (
   creado TIMESTAMPTZ NOT NULL DEFAULT now(),
   actualizado TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS anotacion_adjuntos (
+  id SERIAL PRIMARY KEY,
+  anotacion_id INT NOT NULL REFERENCES anotaciones(id) ON DELETE CASCADE,
+  nombre TEXT NOT NULL,
+  tipo TEXT NOT NULL,
+  contenido BYTEA NOT NULL CHECK (octet_length(contenido) BETWEEN 1 AND 5242880)
+);
+CREATE INDEX IF NOT EXISTS anotacion_adjuntos_nota_idx ON anotacion_adjuntos(anotacion_id);
 WITH primera_vez AS (
   INSERT INTO config(clave, valor) VALUES ('catalogo_otros_inicializado', 'true')
   ON CONFLICT DO NOTHING RETURNING clave

@@ -14,7 +14,6 @@ const { recibosHTML, informeHTML } = require('./impresion');
 const { hoyAR, viernesActual, periodoSemana } = require('./util');
 
 const app = express();
-app.use(express.json({ limit: '1mb' }));
 
 // ---------- Acceso con usuario y contraseña (APP_USER / APP_PASSWORD) ----------
 const USER = process.env.APP_USER;
@@ -35,6 +34,13 @@ app.use((req, res, next) => {
   res.set('WWW-Authenticate', 'Basic realm="Liquidacion recargas", charset="UTF-8"').status(401).send('Acceso restringido');
 });
 
+app.use('/api/anotaciones', express.json({ limit: '36mb' }));
+app.use(express.json({ limit: '1mb' }));
+app.use((err, req, res, next) => {
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Los archivos superan el tamaño permitido' });
+  if (err instanceof SyntaxError && err.status === 400) return res.status(400).json({ error: 'Datos inválidos' });
+  next(err);
+});
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
 const h = (fn) => (req, res) => Promise.resolve(fn(req, res)).catch((e) => {
@@ -237,6 +243,13 @@ app.post('/api/liquidaciones/:id/anular', h(async (req, res) => res.json(await l
 
 // ---------- Recibos ----------
 app.get('/api/anotaciones', h(async (req, res) => res.json(await anotaciones.listar())));
+app.get('/api/anotaciones/adjuntos/:id', h(async (req, res) => {
+  const a = await anotaciones.obtenerAdjunto(Number(req.params.id));
+  const inline = a.tipo.startsWith('image/') && req.query.descargar !== '1';
+  const nombre = encodeURIComponent(a.nombre).replace(/['()*]/g, (c) => '%' + c.charCodeAt(0).toString(16));
+  res.set({ 'Content-Type': a.tipo, 'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${nombre}`, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });
+  res.send(a.contenido);
+}));
 app.post('/api/anotaciones', h(async (req, res) => res.json(await anotaciones.guardar(null, req.body || {}))));
 app.put('/api/anotaciones/:id', h(async (req, res) => res.json(await anotaciones.guardar(Number(req.params.id), req.body || {}))));
 app.delete('/api/anotaciones/:id', h(async (req, res) => res.json(await anotaciones.eliminar(Number(req.params.id)))));
