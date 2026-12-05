@@ -20,6 +20,22 @@ test('otros conceptos: circuito completo en PostgreSQL de prueba', { skip: !proc
     assert.throws(() => otros.validar({ ...base, concepto: ' ' }), /concepto/);
     await assert.rejects(otros.guardar(null, { ...base, empleado_id: 999999 }), /foreign key/);
     const uno = await otros.guardar(null, base);
+    const conceptos = require('../src/conceptos');
+    // Simula la actualización de una instalación que ya tenía cargas diarias.
+    await pool.query("DELETE FROM config WHERE clave='catalogo_otros_inicializado'");
+    await migrate();
+    const importado = (await conceptos.listar()).find((c) => c.nombre === base.concepto);
+    assert.ok(importado);
+    await conceptos.guardar(importado.id, { nombre: 'Mano a mano especial' });
+    assert.equal((await otros.listar()).find((m) => m.id === uno.id).concepto, base.concepto);
+    await assert.rejects(conceptos.guardar(null, { nombre: 'MANO A MANO ESPECIAL' }), /duplicate key/);
+    await assert.rejects(conceptos.guardar(null, { nombre: ' ' }), /nombre/);
+    const nuevoConcepto = await conceptos.guardar(null, { nombre: '  Horas   extra  ' });
+    assert.equal(nuevoConcepto.nombre, 'Horas extra');
+    await conceptos.eliminar(importado.id);
+    await migrate();
+    assert.equal((await conceptos.listar()).some((c) => c.nombre.includes('Mano a mano')), false);
+    assert.equal((await otros.listar()).find((m) => m.id === uno.id).concepto, base.concepto);
     const dos = await otros.guardar(null, { ...base, fecha: '2026-12-01', concepto: 'Premio', importe: 10000 });
     await otros.guardar(dos.id, { ...base, fecha: '2026-12-01', concepto: 'Premio', importe: 20000 });
     const borrado = await otros.guardar(null, base);

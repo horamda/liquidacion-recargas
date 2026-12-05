@@ -8,6 +8,7 @@ const planilla = require('./planilla');
 const liq = require('./liquidacion');
 const recibos = require('./recibos');
 const otros = require('./otros');
+const conceptos = require('./conceptos');
 const { recibosHTML, informeHTML } = require('./impresion');
 const { hoyAR, viernesActual, periodoSemana } = require('./util');
 
@@ -230,6 +231,10 @@ app.post('/api/liquidaciones/:id/anular', h(async (req, res) => res.json(await l
 
 // ---------- Recibos ----------
 app.get('/api/otros', h(async (req, res) => res.json(await otros.listar())));
+app.get('/api/conceptos', h(async (req, res) => res.json(await conceptos.listar())));
+app.post('/api/conceptos', h(async (req, res) => res.json(await conceptos.guardar(null, req.body || {}))));
+app.put('/api/conceptos/:id', h(async (req, res) => res.json(await conceptos.guardar(Number(req.params.id), req.body || {}))));
+app.delete('/api/conceptos/:id', h(async (req, res) => res.json(await conceptos.eliminar(Number(req.params.id)))));
 app.post('/api/otros', h(async (req, res) => res.json(await otros.guardar(null, req.body || {}))));
 app.put('/api/otros/:id', h(async (req, res) => res.json(await otros.guardar(Number(req.params.id), req.body || {}))));
 app.delete('/api/otros/:id', h(async (req, res) => res.json(await otros.eliminar(Number(req.params.id)))));

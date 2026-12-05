@@ -1,6 +1,7 @@
 /* global api, main, CFG, $, $$, esc, fecha, money, toast, tryRun, abrir, sucNombre */
 async function vOtros() {
   const emps = await api('/api/empleados');
+  let conceptos = await api('/api/conceptos');
   main.innerHTML = `<h2>Otros conceptos: carga diaria</h2>
     <p>Cargá lo ganado cada día. Se paga al confirmar la liquidación semanal. <a href="#directos">Emitir un recibo directo</a></p>
     <form id="of" class="card"><input type="hidden" id="oid">
@@ -8,7 +9,9 @@ async function vOtros() {
       <label>Fecha<input required type="date" id="ofecha" value="${CFG.hoy}"></label>
       <label>Empleado<select required id="oemp"><option value="">Elegir empleado</option>${emps.map((e) => `<option value="${e.id}">${esc(e.nombre)}${e.activo ? '' : ' (inactivo)'}</option>`).join('')}</select></label>
       <label>Sucursal<select id="osuc">${CFG.sucursales.map((s) => `<option value="${s.id}">${esc(s.nombre)}</option>`).join('')}</select></label>
-      <label>Concepto<input required maxlength="200" id="ocon" placeholder="Ej.: Mano a mano"></label>
+      <div><label>Concepto<select required id="ocon"></select></label>
+        <div style="display:flex;gap:4px;margin-top:6px"><button type="button" class="sec chico" id="cadd">+ Nuevo</button><button type="button" class="sec chico" id="cedit">Editar</button><button type="button" class="peligro chico" id="cdel">Eliminar</button></div>
+      </div>
       <label>Importe<input required type="number" min="0.01" step="0.01" id="oimp"></label>
       <label>Detalle opcional<input id="odet"></label>
       <button id="osave" type="submit">Guardar pendiente</button><button id="ocancel" type="button" class="sec">Cancelar edición</button>
@@ -20,6 +23,37 @@ async function vOtros() {
     <h3>Liquidaciones de otros conceptos</h3><div class="card" id="ohist"></div>`;
   $('#osuc').value = CFG.config.sucursal_por_defecto;
   let movimientos = [];
+  function opciones(nombre = '') {
+    $('#ocon').innerHTML = '<option value="">Elegir concepto</option>' + conceptos.map((c) => `<option value="${esc(c.nombre)}">${esc(c.nombre)}</option>`).join('');
+    // Permite conservar el texto de una carga anterior aunque se haya quitado del catálogo.
+    if (nombre && !conceptos.some((c) => c.nombre === nombre)) {
+      const option = document.createElement('option'); option.value = nombre; option.textContent = nombre + ' (anterior)'; $('#ocon').appendChild(option);
+    }
+    $('#ocon').value = nombre;
+    botonesConcepto();
+  }
+  function elegido() { return conceptos.find((c) => c.nombre === $('#ocon').value); }
+  function botonesConcepto() { $('#cedit').disabled = $('#cdel').disabled = !elegido(); }
+  $('#ocon').onchange = botonesConcepto;
+  $('#cadd').onclick = tryRun(async () => {
+    const nombre = window.prompt('Nombre del nuevo concepto (ej.: Mano a mano):');
+    if (nombre === null) return;
+    const c = await api('/api/conceptos', { body: { nombre } });
+    conceptos = await api('/api/conceptos'); opciones(c.nombre); toast('Concepto agregado');
+  });
+  $('#cedit').onclick = tryRun(async () => {
+    const c = elegido(); if (!c) return;
+    const nombre = window.prompt('Nuevo nombre del concepto. Las cargas anteriores conservan su nombre.', c.nombre);
+    if (nombre === null) return;
+    const nuevo = await api('/api/conceptos/' + c.id, { method: 'PUT', body: { nombre } });
+    conceptos = await api('/api/conceptos'); opciones(nuevo.nombre); toast('Concepto actualizado');
+  });
+  $('#cdel').onclick = tryRun(async () => {
+    const c = elegido(); if (!c || !window.confirm(`¿Eliminar "${c.nombre}" de la lista de conceptos? Las cargas y recibos existentes se conservan.`)) return;
+    await api('/api/conceptos/' + c.id, { method: 'DELETE' });
+    conceptos = await api('/api/conceptos'); opciones(); toast('Concepto eliminado');
+  });
+  opciones();
   function limpiar() { $('#oid').value = ''; $('#oimp').value = ''; $('#odet').value = ''; $('#osave').textContent = 'Guardar pendiente'; }
   function dibujar() {
     const q = $('#obuscar').value.toLocaleLowerCase();
@@ -28,6 +62,7 @@ async function vOtros() {
     $('#olist').innerHTML = `<div class="scroll"><table><thead><tr><th>Fecha</th><th>Empleado</th><th>Sucursal</th><th>Concepto</th><th>Importe</th><th>Estado</th><th></th></tr></thead><tbody>${filas.map((m) => `<tr><td>${fecha(m.fecha)}</td><td>${esc(m.empleado)}</td><td>${esc(m.sucursal)}</td><td>${esc(m.concepto)}<div class="muted">${esc(m.detalle)}</div></td><td>${money(m.importe)}</td><td>${m.liquidacion_id ? `Recibo Nº ${m.recibo_numero}` : 'Pendiente'}</td><td>${m.liquidacion_id ? '' : `<button data-oedit="${m.id}" class="sec">Editar</button> <button data-odel="${m.id}" class="peligro">Eliminar</button>`}</td></tr>`).join('')}</tbody></table></div>${filas.length ? '' : '<p>No hay movimientos para este filtro.</p>'}`;
     $$('[data-oedit]').forEach((b) => { b.onclick = () => {
       const m = movimientos.find((x) => x.id === Number(b.dataset.oedit));
+      opciones(m.concepto);
       for (const [id, key] of Object.entries({ oid: 'id', ofecha: 'fecha', oemp: 'empleado_id', osuc: 'sucursal_id', ocon: 'concepto', oimp: 'importe', odet: 'detalle' })) $('#' + id).value = m[key];
       $('#osave').textContent = 'Guardar cambios'; $('#of').scrollIntoView({ behavior: 'smooth' });
     }; });

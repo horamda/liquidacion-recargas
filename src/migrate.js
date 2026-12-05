@@ -106,6 +106,19 @@ CREATE TABLE IF NOT EXISTS otros_movimientos (
   CHECK ((liquidacion_id IS NULL) = (recibo_id IS NULL))
 );
 CREATE INDEX IF NOT EXISTS otros_pendientes_idx ON otros_movimientos(fecha) WHERE liquidacion_id IS NULL;
+CREATE TABLE IF NOT EXISTS otros_conceptos (
+  id SERIAL PRIMARY KEY,
+  nombre TEXT NOT NULL CHECK (length(trim(nombre)) BETWEEN 1 AND 200)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS otros_conceptos_nombre_idx ON otros_conceptos(lower(nombre));
+WITH primera_vez AS (
+  INSERT INTO config(clave, valor) VALUES ('catalogo_otros_inicializado', 'true')
+  ON CONFLICT DO NOTHING RETURNING clave
+)
+INSERT INTO otros_conceptos(nombre)
+SELECT DISTINCT trim(concepto) FROM otros_movimientos
+WHERE EXISTS (SELECT 1 FROM primera_vez) AND length(trim(concepto)) BETWEEN 1 AND 200
+ON CONFLICT DO NOTHING;
 `;
 
 const CONFIG_INICIAL = {
