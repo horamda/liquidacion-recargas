@@ -33,7 +33,7 @@ function mapearColumnas(header) {
     ay1: buscar('AYUDANTE1', 'AYUDANTE 1'),
     ay2: buscar('AYUDANTE2', 'AYUDANTE 2'),
     estado: buscar('ESTADO'),
-    validas: buscar('VALIDAS'),
+    validas: buscar('VALIDAS', 'VALIDAR'),
     nCamion: buscar(/^N.? ?CAMION$/, /^N CAMION$/, /^NO CAMION$/),
     fechaPago: buscar('FECHA DE PAGO'),
     obs: buscar('OBSERVACIONES'),

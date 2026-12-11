@@ -9,6 +9,7 @@ test('lee VALIDAS con espacios, minúsculas y encabezado acentuado; admite plani
   const header = 'FECHA,CHOFER,AYUDANTE1,AYUDANTE2,Válidas\n';
   assert.deepEqual(parsearFilas(header+'4/12/2026,Juan,,, r \n5/12/2026,Juan,,,s\n').map((r) => r.validas), ['R','S']);
   assert.equal(parsearFilas('FECHA,CHOFER,AYUDANTE1,AYUDANTE2\n4/12/2026,Juan,,')[0].validas, '');
+  assert.equal(parsearFilas('FECHA,CHOFER,AYUDANTE1,AYUDANTE2,Validar\n4/12/2026,Juan,,, S ')[0].validas, 'S');
 });
 
 test('informe filtra cantidades e importes y conserva la clasificación en PDF', async (t) => {
