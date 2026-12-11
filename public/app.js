@@ -8,6 +8,13 @@ const puestoTexto = (p) => ({ CHOFER: 'Chofer', AYUDANTE: 'Ayudante' }[p] || p |
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const main = $('#main');
 let CFG = null;
+let vistaActual = 0;
+const vistaDescartada = () => Object.assign(new Error('La pantalla cambió'), { vistaDescartada: true });
+function mostrarError(e) {
+  if (e.vistaDescartada) return;
+  console.error(e);
+  toast(e instanceof TypeError ? 'No se pudo actualizar la pantalla. Volvé a intentarlo.' : e.message, true);
+}
 
 function toast(msg, err) {
   const d = document.createElement('div');
@@ -16,16 +23,19 @@ function toast(msg, err) {
   setTimeout(() => d.remove(), err ? 7000 : 3500);
 }
 async function api(url, opts = {}) {
+  const vista = vistaActual, hash = location.hash;
   const res = await fetch(url, {
     method: opts.method || (opts.body ? 'POST' : 'GET'),
     headers: opts.body ? { 'Content-Type': 'application/json' } : {},
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
+  // Una respuesta de la solapa anterior no debe modificar la pantalla actual.
+  if (vista !== vistaActual || hash !== location.hash) throw vistaDescartada();
   if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
   return data;
 }
-const tryRun = (fn) => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message, true); } };
+const tryRun = (fn) => async (...a) => { try { await fn(...a); } catch (e) { mostrarError(e); } };
 const sucNombre = (id) => (CFG.sucursales.find((s) => s.id === id) || {}).nombre || `Suc. ${id}`;
 const abrir = (url) => window.open(url, '_blank');
 
@@ -74,7 +84,7 @@ async function calcular() {
   $('#res').innerHTML = '<div class="card">Calculando…</div>';
   let p;
   try { p = await api(`/api/liquidaciones/preview?viernes=${v}`); }
-  catch (e) { if (solicitud === solicitudRecargas && $('#res')) $('#res').textContent = e.message; throw e; }
+  catch (e) { if (!e.vistaDescartada && solicitud === solicitudRecargas && $('#res')) $('#res').textContent = e.message; throw e; }
   if (solicitud !== solicitudRecargas || !$('#viernes') || v !== $('#viernes').value) return;
   $('#periodo').textContent = `Pendientes hasta el ${fecha(p.hasta)} inclusive`;
   const avisos = p.avisos.length ? `<div class="avisos"><b>Atención (${p.avisos.length})</b> — estas recargas NO se incluyen hasta resolverlas:
@@ -462,10 +472,13 @@ async function vConfig() {
 // ================= Router =================
 const VISTAS = { 'horas-extras': vFichaya, 'horas-manuales': vHorasExtras, liquidacion: vLiquidacion, recargas: vRecargas, recibos: vRecibos, otros: vOtros, directos: vDirectos, informe: vInforme, empleados: vEmpleados, tarifas: vTarifas, anotaciones: vAnotaciones, config: vConfig };
 async function route() {
+  vistaActual++;
   const k = (location.hash || '#liquidacion').slice(1);
   $$('#nav a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + k));
-  if (!CFG) CFG = await api('/api/config');
-  try { await (VISTAS[k] || vLiquidacion)(); } catch (e) { toast(e.message, true); }
+  try {
+    if (!CFG) CFG = await api('/api/config');
+    await (VISTAS[k] || vLiquidacion)();
+  } catch (e) { mostrarError(e); }
 }
 window.addEventListener('hashchange', route);
 route();

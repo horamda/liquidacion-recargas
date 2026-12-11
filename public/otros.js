@@ -92,7 +92,7 @@ async function vOtros() {
     $('#oprev').innerHTML = 'Calculando…';
     let p;
     try { p = await api('/api/otros-liquidaciones/preview?viernes=' + encodeURIComponent(viernes)); }
-    catch (e) { if (solicitud === solicitudPreview) $('#oprev').textContent = e.message; throw e; }
+    catch (e) { if (!e.vistaDescartada && solicitud === solicitudPreview && $('#oprev')) $('#oprev').textContent = e.message; throw e; }
     if (solicitud !== solicitudPreview || viernes !== $('#oviernes').value) return;
     $('#oprev').innerHTML = `<table><thead><tr><th>Incluir</th><th>Empleado</th><th>Sucursal</th><th>Detalle</th><th>Importe</th></tr></thead><tbody>${p.items.map((i) => `<tr><td><input type="checkbox" checked class="oinc" data-key="${i.empleado_id}|${i.sucursal_id}" data-importe="${i.importe}"></td><td>${esc(i.empleado)}</td><td>${esc(sucNombre(i.sucursal_id))}</td><td>${i.lineas.map((l) => `<div>${fecha(l.fecha)} · ${esc(l.concepto)} · ${money(l.importe)}${l.detalle ? ' · ' + esc(l.detalle) : ''}</div>`).join('')}</td><td>${money(i.importe)}</td></tr>`).join('')}</tbody></table><p>Total seleccionado: <strong id="ototal">${money(p.total)}</strong></p>${p.items.length ? '<button id="oconfirm">Confirmar liquidación</button>' : '<p>No hay conceptos pendientes para este período.</p>'}`;
     const total = () => $$('.oinc').filter((c) => c.checked).reduce((s, c) => s + Number(c.dataset.importe), 0);

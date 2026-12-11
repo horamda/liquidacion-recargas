@@ -86,7 +86,8 @@ async function vHorasExtras() {
    if (!informe || informe.mes!==$('#hemes').value) throw new Error('Actualizá el mes antes de liquidar');
    if (!window.confirm(informe.cerrado ? '¿Reabrir el mes completo para corregirlo?' : `¿Liquidar ${informe.mes} para ambas sedes por ${money(informe.total)}?`)) return;
    $('#hecerrar').disabled=true;
-   try { await api(base+(informe.cerrado?'/reabrir':'/cerrar'),{body:{mes:informe.mes}}); await cargar(); } finally { $('#hecerrar').disabled=false; }
+   const botonCierre=$('#hecerrar');
+   try { await api(base+(informe.cerrado?'/reabrir':'/cerrar'),{body:{mes:informe.mes}}); await cargar(); } finally { botonCierre.disabled=false; }
  });
  $('#hecsv').onclick=() => {
    const cell=(v) => '"'+String(v ?? '').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';
