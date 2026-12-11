@@ -268,7 +268,7 @@ app.post('/api/recibos', h(async (req, res) => res.json(await recibos.crearOtros
 app.post('/api/recibos/:id/anular', h(async (req, res) => res.json(await recibos.anularRecibo(Number(req.params.id)))));
 
 // ---------- Informe ----------
-app.get('/api/informe', h(async (req, res) => res.json(await liq.informeMensual(Number(req.query.anio), Number(req.query.mes)))));
+app.get('/api/informe', h(async (req, res) => res.json(await liq.informeMensual(Number(req.query.anio), Number(req.query.mes), req.query.validas))));
 
 // ---------- Impresión (HTML listo para imprimir / guardar como PDF) ----------
 app.get('/imprimir/recibos', h(async (req, res) => {
@@ -279,8 +279,11 @@ app.get('/imprimir/recibos', h(async (req, res) => {
   res.type('html').send(recibosHTML(lista, { copias: Number(req.query.copias) === 2 ? 2 : 1 }));
 }));
 app.get('/imprimir/informe', h(async (req, res) => {
-  res.type('html').send(informeHTML(await liq.informeMensual(Number(req.query.anio), Number(req.query.mes))));
+  res.type('html').send(informeHTML(await liq.informeMensual(Number(req.query.anio), Number(req.query.mes), req.query.validas)));
 }));
+
+require('./horas-extras').registrar(app, h);
+require('./fichaya').registrar(app, h);
 
 const PORT = Number(process.env.PORT) || 3000;
 if (require.main === module) {

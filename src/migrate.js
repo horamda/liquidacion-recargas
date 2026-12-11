@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS recargas (
   actualizado TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS recargas_fecha_idx ON recargas(fecha);
+ALTER TABLE recargas ADD COLUMN IF NOT EXISTS validas TEXT NOT NULL DEFAULT '';
 
 CREATE TABLE IF NOT EXISTS liquidaciones (
   id SERIAL PRIMARY KEY,
@@ -199,6 +200,7 @@ const TARIFAS_DIC_2026 = [
 
 async function migrate() {
   await pool.query(SCHEMA);
+  await pool.query(require('./horas-extras').SCHEMA);
 
   for (const [k, v] of Object.entries(CONFIG_INICIAL)) {
     await pool.query('INSERT INTO config(clave, valor) VALUES ($1,$2) ON CONFLICT DO NOTHING', [k, v]);

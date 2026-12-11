@@ -33,6 +33,7 @@ function mapearColumnas(header) {
     ay1: buscar('AYUDANTE1', 'AYUDANTE 1'),
     ay2: buscar('AYUDANTE2', 'AYUDANTE 2'),
     estado: buscar('ESTADO'),
+    validas: buscar('VALIDAS'),
     nCamion: buscar(/^N.? ?CAMION$/, /^N CAMION$/, /^NO CAMION$/),
     fechaPago: buscar('FECHA DE PAGO'),
     obs: buscar('OBSERVACIONES'),
@@ -62,6 +63,7 @@ function parsearFilas(csvTexto) {
       ay1: celda(f, cols.ay1),
       ay2: celda(f, cols.ay2),
       estado: celda(f, cols.estado),
+      validas: celda(f, cols.validas).toUpperCase(),
       fechaPago: celda(f, cols.fechaPago),
       obs: celda(f, cols.obs),
       sucursal: Number(celda(f, cols.sucursal)) || null,
@@ -115,14 +117,14 @@ async function sincronizar() {
       const pagadoExterno = respetarPagado && normalizarNombre(f.estado) === 'PAGADO';
 
       const { rows: [r] } = await client.query(
-        `INSERT INTO recargas(clave, fila, fecha, camion, n_camion, sucursal_id, estado_planilla, fecha_pago_planilla, observaciones, eliminada_en_planilla, actualizado)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,FALSE,now())
+        `INSERT INTO recargas(clave, fila, fecha, camion, n_camion, sucursal_id, estado_planilla, fecha_pago_planilla, observaciones, validas, eliminada_en_planilla, actualizado)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,FALSE,now())
          ON CONFLICT (clave) DO UPDATE SET fila=EXCLUDED.fila, camion=EXCLUDED.camion, n_camion=EXCLUDED.n_camion,
            sucursal_id=EXCLUDED.sucursal_id, estado_planilla=EXCLUDED.estado_planilla,
            fecha_pago_planilla=EXCLUDED.fecha_pago_planilla, observaciones=EXCLUDED.observaciones,
-           eliminada_en_planilla=FALSE, actualizado=now()
+           validas=EXCLUDED.validas, eliminada_en_planilla=FALSE, actualizado=now()
          RETURNING id, (xmax = 0) AS nueva`,
-        [clave, f.fila, f.fecha, f.camion, f.nCamion, sucursal, f.estado, f.fechaPago, f.obs],
+        [clave, f.fila, f.fecha, f.camion, f.nCamion, sucursal, f.estado, f.fechaPago, f.obs, f.validas],
       );
       if (r.nueva) resumen.nuevas++; else resumen.actualizadas++;
 

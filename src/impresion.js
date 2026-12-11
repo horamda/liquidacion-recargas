@@ -104,6 +104,7 @@ function informeHTML(inf) {
 <div class="barra"><button onclick="window.print()">🖨️ Imprimir / Guardar PDF</button></div>
 <div class="hoja">
 <h1>Recargas — ${esc(titulo)}</h1>
+<p>VALIDAS: ${esc(({R:'R — Real',S:'S — Simulado',AMBOS:'Ambos (incluye sin clasificación)'})[inf.validas || 'AMBOS'])}</p>
 <table>
  <thead>
   <tr class="cab"><td colspan="4" class="c">${esc(titulo.toUpperCase())}</td><td class="c">${t.cant_chofer}</td><td class="c">${t.cant_ayudante}</td><td class="c">${t.cant_chofer + t.cant_ayudante}</td><td></td></tr>

@@ -162,7 +162,9 @@ async function anular(liquidacionId) {
 // ---------- Informe mensual (formato planilla de febrero) ----------
 // Cuenta todas las recargas del mes por fecha de la recarga. Las ya liquidadas usan el importe
 // congelado al liquidar; las pendientes se valorizan con la tarifa vigente.
-async function informeMensual(anio, mes) {
+async function informeMensual(anio, mes, validas = 'AMBOS') {
+  validas = String(validas).trim().toUpperCase();
+  if (!['R', 'S', 'AMBOS'].includes(validas)) throw new Error('Filtro VALIDAS inválido: elegí R, S o AMBOS');
   const desde = `${anio}-${String(mes).padStart(2, '0')}-01`;
   const hastaExcl = mes === 12 ? `${anio + 1}-01-01` : `${anio}-${String(mes + 1).padStart(2, '0')}-01`;
   const tarifa = await cargarTarifas();
@@ -173,8 +175,9 @@ async function informeMensual(anio, mes) {
      FROM recarga_personas p
      JOIN recargas r ON r.id = p.recarga_id
      LEFT JOIN empleados e ON e.id = p.empleado_id
-     WHERE r.fecha >= $1 AND r.fecha < $2 AND NOT r.eliminada_en_planilla`,
-    [desde, hastaExcl],
+     WHERE r.fecha >= $1 AND r.fecha < $2 AND NOT r.eliminada_en_planilla
+       AND ($3 = 'AMBOS' OR r.validas = $3)`,
+    [desde, hastaExcl, validas],
   );
   const filas = new Map();
   const sinVincular = new Map();
@@ -205,7 +208,7 @@ async function informeMensual(anio, mes) {
     'SELECT rol, condicion, importe FROM tarifas WHERE anio=$1 AND mes=$2 ORDER BY rol, condicion', [anio, mes],
   );
   return {
-    anio, mes, filas: lista,
+    anio, mes, validas, filas: lista,
     tarifas: tarifasMes,
     totales: {
       cant_chofer: sum('cant_chofer'), cant_ayudante: sum('cant_ayudante'),

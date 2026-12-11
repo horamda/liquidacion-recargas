@@ -273,12 +273,14 @@ async function vInforme() {
   <div class="card"><div class="row">
     <label>Mes<select id="m">${MESES.map((n, i) => `<option value="${i + 1}" ${i + 1 === m ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label>Año<input type="number" id="y" value="${y}" style="width:90px"></label>
+    <label>VALIDAS<select id="ivalidas"><option value="AMBOS">Ambos</option><option value="R">R — Real</option><option value="S">S — Simulado</option></select></label>
     <button id="ver" class="sec">Ver</button><button id="imp">Imprimir / PDF</button>
   </div></div><div id="inf" class="card"></div>`;
   const ver = async () => {
-    const inf = await api(`/api/informe?anio=${$('#y').value}&mes=${$('#m').value}`);
+    const inf = await api(`/api/informe?anio=${$('#y').value}&mes=${$('#m').value}&validas=${$('#ivalidas').value}`);
     const t = inf.totales;
     $('#inf').innerHTML = `
+    <p>VALIDAS: <strong>${({R:'R — Real',S:'S — Simulado',AMBOS:'Ambos'})[inf.validas]}</strong>. Ambos incluye registros sin clasificación. Sincronizá la planilla para actualizar VALIDAS.</p>
     <div class="kpis"><div><span>Recargas chofer</span><b class="big">${t.cant_chofer}</b></div><div><span>Recargas ayudantes</span><b class="big">${t.cant_ayudante}</b></div>
     <div><span>Total chofer</span><b>${money(t.total_chofer)}</b></div><div><span>Total ayudantes</span><b>${money(t.total_ayudante)}</b></div>
     <div><span>TOTAL GENERAL</span><b class="big">${money(t.total)}</b></div><div><span>Pendiente</span><b>${money(t.pendiente)}</b></div></div>
@@ -290,7 +292,8 @@ async function vInforme() {
     </tbody></table></div>`;
   };
   $('#ver').onclick = tryRun(ver);
-  $('#imp').onclick = () => abrir(`/imprimir/informe?anio=${$('#y').value}&mes=${$('#m').value}`);
+  $('#ivalidas').onchange = tryRun(ver);
+  $('#imp').onclick = () => abrir(`/imprimir/informe?anio=${$('#y').value}&mes=${$('#m').value}&validas=${$('#ivalidas').value}`);
   await ver();
 }
 
@@ -457,7 +460,7 @@ async function vConfig() {
 }
 
 // ================= Router =================
-const VISTAS = { liquidacion: vLiquidacion, recargas: vRecargas, recibos: vRecibos, otros: vOtros, directos: vDirectos, informe: vInforme, empleados: vEmpleados, tarifas: vTarifas, anotaciones: vAnotaciones, config: vConfig };
+const VISTAS = { 'horas-extras': vFichaya, 'horas-manuales': vHorasExtras, liquidacion: vLiquidacion, recargas: vRecargas, recibos: vRecibos, otros: vOtros, directos: vDirectos, informe: vInforme, empleados: vEmpleados, tarifas: vTarifas, anotaciones: vAnotaciones, config: vConfig };
 async function route() {
   const k = (location.hash || '#liquidacion').slice(1);
   $$('#nav a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + k));
