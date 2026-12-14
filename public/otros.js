@@ -3,11 +3,11 @@ async function vOtros() {
   const emps = await api('/api/empleados');
   let conceptos = await api('/api/conceptos');
   main.innerHTML = `<h2>Otros conceptos: carga diaria</h2>
-    <p>Cargá lo ganado cada día. Se paga al confirmar la liquidación semanal. <a href="#directos">Emitir un recibo directo</a></p>
+    <p>Cargá conceptos de empleados o gastos generales sin empleado. Se pagan al confirmar la liquidación semanal. <a href="#directos">Emitir un recibo directo</a></p>
     <form id="of" class="card"><input type="hidden" id="oid">
     <div class="row">
       <label>Fecha<input required type="date" id="ofecha" value="${CFG.hoy}"></label>
-      <label>Empleado<select required id="oemp"><option value="">Elegir empleado</option>${emps.map((e) => `<option value="${e.id}">${esc(e.nombre)}${e.activo ? '' : ' (inactivo)'}</option>`).join('')}</select></label>
+      <label>Empleado<select required id="oemp"><option value="">Elegir empleado o gasto general</option><option value="general">Sin empleado (gasto general)</option>${emps.map((e) => `<option value="${e.id}">${esc(e.nombre)}${e.activo ? '' : ' (inactivo)'}</option>`).join('')}</select></label>
       <label>Sucursal<select id="osuc">${CFG.sucursales.map((s) => `<option value="${s.id}">${esc(s.nombre)}</option>`).join('')}</select></label>
       <div><label>Concepto<select required id="ocon"></select></label>
         <div style="display:flex;gap:4px;margin-top:6px"><button type="button" class="sec chico" id="cadd">+ Nuevo</button><button type="button" class="sec chico" id="cedit">Editar</button><button type="button" class="peligro chico" id="cdel">Eliminar</button></div>
@@ -18,7 +18,7 @@ async function vOtros() {
     </div></form>
     <div class="card"><div class="row"><label>Buscar empleado o concepto<input id="obuscar"></label><label>Estado<select id="oestado"><option value="pendiente">Pendientes</option><option value="todos">Todos</option><option value="liquidado">Liquidados</option></select></label></div><div id="olist"></div></div>
     <h2>Liquidación semanal de otros conceptos</h2>
-    <p>Incluye todos los pendientes hasta la fecha de pago elegida inclusive, sin límite de antigüedad. Por defecto se paga los viernes; podés confirmar otra fecha. Un recibo por empleado y sucursal.</p>
+    <p>Incluye todos los pendientes hasta la fecha de pago elegida inclusive, sin límite de antigüedad. Por defecto se paga los viernes; podés confirmar otra fecha. Un recibo por empleado y sucursal. Los gastos sin empleado se agrupan en un recibo por sucursal.</p>
     <div class="card"><div class="row"><label>Fecha de pago<input type="date" id="oviernes" value="${CFG.viernes}"></label><button id="ocalc">Calcular</button></div><div id="oprev"></div></div>
     <h3>Liquidaciones de otros conceptos</h3><div class="card" id="ohist"></div>`;
   $('#osuc').value = CFG.config.sucursal_por_defecto;
@@ -77,7 +77,7 @@ async function vOtros() {
     $$('[data-oedit]').forEach((b) => { b.onclick = () => {
       const m = movimientos.find((x) => x.id === Number(b.dataset.oedit));
       opciones(m.concepto);
-      for (const [id, key] of Object.entries({ oid: 'id', ofecha: 'fecha', oemp: 'empleado_id', osuc: 'sucursal_id', ocon: 'concepto', oimp: 'importe', odet: 'detalle' })) $('#' + id).value = m[key];
+      for (const [id, key] of Object.entries({ oid: 'id', ofecha: 'fecha', oemp: 'empleado_id', osuc: 'sucursal_id', ocon: 'concepto', oimp: 'importe', odet: 'detalle' })) $('#' + id).value = key === 'empleado_id' && m[key] == null ? 'general' : m[key];
       $('#osave').textContent = 'Guardar cambios'; $('#of').scrollIntoView({ behavior: 'smooth' });
     }; });
     $$('[data-odel]').forEach((b) => { b.onclick = tryRun(async () => {
@@ -99,7 +99,7 @@ async function vOtros() {
     $$('.oinc').forEach((c) => { c.onchange = () => { $('#ototal').textContent = money(total()); }; });
     if ($('#oconfirm')) $('#oconfirm').onclick = tryRun(async () => {
       if (viernes !== $('#oviernes').value) throw new Error('La fecha cambió. Volvé a calcular.');
-      if (!total()) throw new Error('Seleccioná al menos un empleado');
+      if (!total()) throw new Error('Seleccioná al menos un grupo');
       if (!window.confirm(`¿Liquidar otros conceptos del ${fecha(viernes)} por ${money(total())}?`)) return;
       const b = $('#oconfirm'); b.disabled = true;
       try {
@@ -121,7 +121,7 @@ async function vOtros() {
   $('#of').onsubmit = tryRun(async (e) => {
     e.preventDefault(); const id = $('#oid').value; const b = $('#osave'); b.disabled = true;
     try {
-      await api('/api/otros' + (id ? '/' + id : ''), { method: id ? 'PUT' : 'POST', body: { fecha: $('#ofecha').value, empleado_id: Number($('#oemp').value), sucursal_id: Number($('#osuc').value), concepto: $('#ocon').value, importe: Number($('#oimp').value), detalle: $('#odet').value } });
+      await api('/api/otros' + (id ? '/' + id : ''), { method: id ? 'PUT' : 'POST', body: { fecha: $('#ofecha').value, empleado_id: $('#oemp').value === 'general' ? null : Number($('#oemp').value), sucursal_id: Number($('#osuc').value), concepto: $('#ocon').value, importe: Number($('#oimp').value), detalle: $('#odet').value } });
       limpiar(); toast('Movimiento guardado'); await actualizar();
     } finally { b.disabled = false; }
   });

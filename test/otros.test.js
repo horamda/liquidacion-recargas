@@ -76,6 +76,26 @@ test('otros conceptos: circuito completo en PostgreSQL de prueba', { skip: !proc
     assert.equal(sabado.recibos[0].importe, 40000);
     assert.equal((await otros.calcular('2026-12-05')).total, 0);
     assert.equal((await otros.calcular('2026-12-06')).total, 5000, 'No paga fechas posteriores al corte');
+    const gasto = await otros.guardar(null, { ...base, empleado_id: null, concepto: 'Flete', importe: 2500000 });
+    await otros.guardar(gasto.id, { ...base, empleado_id: null, concepto: 'Flete', importe: 2400000 });
+    assert.equal((await otros.listar()).find((m) => m.id === gasto.id).empleado, 'Gasto general (sin empleado)');
+    const general = (await otros.calcular('2026-12-04')).items;
+    assert.equal(general.length, 1);
+    assert.equal(general[0].empleado_id, null);
+    assert.equal(general[0].importe, 2400000);
+    await assert.rejects(otros.confirmar('2026-12-04', ['null|1']), /pendientes/);
+    const pagoGeneral = await otros.confirmar('2026-12-04');
+    assert.equal(pagoGeneral.recibos[0].empleado_id, null);
+    const recibosGenerales = await recibos.listar({ liquidacion_id: pagoGeneral.liquidacion.id });
+    assert.equal(recibosGenerales.length, 1);
+    const htmlGeneral = require('../src/impresion').recibosHTML(recibosGenerales);
+    assert.match(htmlGeneral, /Flete/);
+    assert.match(htmlGeneral, /Gasto general/);
+    assert.doesNotMatch(htmlGeneral, /Legajo:/);
+    await assert.rejects(otros.eliminar(gasto.id), /liquidado/);
+    await liq.anular(pagoGeneral.liquidacion.id);
+    assert.equal((await otros.calcular('2026-12-04')).total, 2400000);
+    await otros.eliminar(gasto.id);
     const { app } = require('../src/server');
     const server = app.listen(0, '127.0.0.1');
     await new Promise((resolve) => server.once('listening', resolve));
@@ -93,4 +113,12 @@ test('otros conceptos: circuito completo en PostgreSQL de prueba', { skip: !proc
       assert.match(await impresion.text(), /Mano a mano/);
     } finally { await new Promise((resolve) => server.close(resolve)); }
   } finally { await pool.end(); }
+});
+
+test('gastos generales: empleado opcional e identificadores inválidos rechazados', () => {
+  const { validar } = require('../src/otros');
+  const base = { fecha: '2026-12-14', sucursal_id: 1, concepto: 'Flete', importe: 2500000 };
+  for (const empleado_id of [null, undefined, '']) assert.equal(validar({ ...base, empleado_id })[1], null);
+  for (const empleado_id of [0, -1, 'abc', 1.5]) assert.throws(() => validar({ ...base, empleado_id }), /Empleado/);
+  assert.equal(validar({ ...base, empleado_id: 1 })[1], 1);
 });

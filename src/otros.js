@@ -7,8 +7,9 @@ function validar(b) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !Number.isFinite(Date.parse(fecha)) || new Date(fecha).toISOString().slice(0, 10) !== fecha) throw new Error('Fecha inválida');
   const importe = Math.round(Number(b.importe) * 100) / 100;
   if (!Number.isFinite(importe) || importe <= 0 || importe >= 1e12) throw new Error('Importe inválido');
-  const empleado = Number(b.empleado_id), sucursal = Number(b.sucursal_id);
-  if (!Number.isInteger(empleado) || empleado <= 0 || !Number.isInteger(sucursal) || sucursal <= 0) throw new Error('Empleado o sucursal inválidos');
+  const empleado = b.empleado_id == null || b.empleado_id === '' ? null : Number(b.empleado_id);
+  const sucursal = Number(b.sucursal_id);
+  if ((empleado !== null && (!Number.isInteger(empleado) || empleado <= 0)) || !Number.isInteger(sucursal) || sucursal <= 0) throw new Error('Empleado o sucursal inválidos');
   const concepto = String(b.concepto || '').trim();
   if (!concepto || concepto.length > 200) throw new Error('Ingresá un concepto de hasta 200 caracteres');
   return [fecha, empleado, sucursal, concepto, importe, String(b.detalle || '').trim()];
@@ -32,8 +33,8 @@ async function eliminar(id) {
 }
 
 async function listar() {
-  const { rows } = await pool.query(`SELECT m.*, e.nombre AS empleado, s.nombre AS sucursal, r.numero AS recibo_numero
-    FROM otros_movimientos m JOIN empleados e ON e.id=m.empleado_id JOIN sucursales s ON s.id=m.sucursal_id
+  const { rows } = await pool.query(`SELECT m.*, COALESCE(e.nombre, 'Gasto general (sin empleado)') AS empleado, s.nombre AS sucursal, r.numero AS recibo_numero
+    FROM otros_movimientos m LEFT JOIN empleados e ON e.id=m.empleado_id JOIN sucursales s ON s.id=m.sucursal_id
     LEFT JOIN recibos r ON r.id=m.recibo_id ORDER BY m.fecha DESC, m.id DESC`);
   return rows;
 }
@@ -42,8 +43,8 @@ async function calcular(viernes, client = pool) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(viernes || '') || !Number.isFinite(Date.parse(viernes)) || new Date(viernes).toISOString().slice(0, 10) !== viernes) throw new Error('Fecha de pago inválida');
   const hasta = viernes;
   const desde = sumarDias(hasta, -6);
-  const { rows } = await client.query(`SELECT m.*, e.nombre AS empleado, e.legajo FROM otros_movimientos m
-    JOIN empleados e ON e.id=m.empleado_id WHERE m.liquidacion_id IS NULL AND m.fecha <= $1
+  const { rows } = await client.query(`SELECT m.*, COALESCE(e.nombre, 'Gasto general (sin empleado)') AS empleado, e.legajo FROM otros_movimientos m
+    LEFT JOIN empleados e ON e.id=m.empleado_id WHERE m.liquidacion_id IS NULL AND m.fecha <= $1
     ORDER BY m.fecha, m.id`, [hasta]);
   const grupos = new Map();
   for (const m of rows) {

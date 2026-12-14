@@ -57,8 +57,8 @@ async function listar({ desde, hasta, tipo, empleado_id, liquidacion_id, lote, i
   if (liquidacion_id) add('r.liquidacion_id = ?', Number(liquidacion_id));
   if (lote) add('r.lote = ?', lote);
   const { rows } = await pool.query(
-    `SELECT r.*, e.nombre AS empleado, e.legajo, s.nombre AS sucursal, s.emisor
-     FROM recibos r JOIN empleados e ON e.id=r.empleado_id JOIN sucursales s ON s.id=r.sucursal_id
+    `SELECT r.*, COALESCE(e.nombre, 'Gasto general (sin empleado)') AS empleado, e.legajo, s.nombre AS sucursal, s.emisor
+     FROM recibos r LEFT JOIN empleados e ON e.id=r.empleado_id JOIN sucursales s ON s.id=r.sucursal_id
      ${cond.length ? 'WHERE ' + cond.join(' AND ') : ''}
      ORDER BY r.numero DESC LIMIT 1000`, args,
   );

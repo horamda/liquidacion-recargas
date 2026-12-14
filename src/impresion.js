@@ -65,8 +65,8 @@ function reciboHTML(r, copia) {
     <div class="fila"><span class="lbl">Son : $</span><span class="caja">${esc(moneda(r.importe))}</span></div>
     <div class="firma">
       <div class="fila"><span class="lbl">Firma :</span><span class="linea"></span></div>
-      <div class="fila"><span class="lbl">Aclaración :</span><span class="linea" style="text-align:left"><b>${esc(r.empleado)}</b></span></div>
-      <div class="leg">Legajo: ${esc(r.legajo ?? '—')} · ${esc(r.sucursal)}</div>
+      <div class="fila"><span class="lbl">Aclaración :</span><span class="linea" style="text-align:left"><b>${esc(r.empleado_id === null ? '' : r.empleado)}</b></span></div>
+      <div class="leg">${r.empleado_id === null ? 'Gasto general' : 'Legajo: ' + esc(r.legajo ?? '—')} · ${esc(r.sucursal)}</div>
     </div>
   </div>
 </div>`;

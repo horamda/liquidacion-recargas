@@ -106,6 +106,8 @@ CREATE TABLE IF NOT EXISTS otros_movimientos (
   creado TIMESTAMPTZ NOT NULL DEFAULT now(),
   CHECK ((liquidacion_id IS NULL) = (recibo_id IS NULL))
 );
+ALTER TABLE otros_movimientos ALTER COLUMN empleado_id DROP NOT NULL;
+ALTER TABLE recibos ALTER COLUMN empleado_id DROP NOT NULL;
 CREATE INDEX IF NOT EXISTS otros_pendientes_idx ON otros_movimientos(fecha) WHERE liquidacion_id IS NULL;
 CREATE TABLE IF NOT EXISTS otros_conceptos (
   id SERIAL PRIMARY KEY,
