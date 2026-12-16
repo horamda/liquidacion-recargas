@@ -61,6 +61,8 @@ La solapa Horas extras abre la consulta online por mes, empleado y sede. Usa `GE
 
 Configurar en el servicio de esta aplicación: `FICHAYA_BASE_URL` (por defecto `https://control-asistencia.up.railway.app`), `FICHAYA_USERNAME`, `FICHAYA_PASSWORD` y `FICHAYA_EMPRESA_ID` con el ID real. Usar el usuario técnico y su contraseña original; no el hash ni credenciales del panel. Las credenciales y el token permanecen en el servidor. Reiniciar el servicio después de configurarlas.
 
+En local, copiar `.env.example` a `.env` y completarlo: el servidor lo carga al arrancar (`src/env.js`). Las variables ya definidas en el entorno tienen prioridad.
+
 El cliente inicia sesión con token temporal, lo renueva al vencer o ante un 401 y reutiliza consultas durante 60 segundos. La página consulta cada minuto mientras esté visible y activa. No es una conexión push ni una sincronización permanente en segundo plano. Ante errores conserva los últimos resultados visibles con un aviso de desactualización.
 
 Los cálculos online se toman de Fichaya: no se recalculan con la regla manual 8/4. El excedente no implica aprobación y los minutos aprobados incluyen estados liquidada y compensada; no representan por sí solos un importe pendiente de pago. La consulta online no cambia jornadas manuales, genera pagos ni modifica cierres. El contrato de horas no devuelve el tipo de puesto: asociar esos datos a tarifas y liquidar requerirá vincular el catálogo de empleados y acordar qué estados son pagables.
