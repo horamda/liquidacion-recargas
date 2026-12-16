@@ -4,11 +4,13 @@
   "description": "Liquidación semanal de recargas, recibos e informe mensual",
   "main": "src/server.js",
   "type": "commonjs",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node src/server.js",
     "migrate": "node src/migrate.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/"
   },
   "dependencies": {
     "csv-parse": "^5.5.6",
