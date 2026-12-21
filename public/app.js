@@ -57,8 +57,8 @@ function aceptarFechaRecargas() {
 async function vLiquidacion() {
   fechaRecargasAceptada = CFG.viernes;
   main.innerHTML = `
-  <h2>Liquidación semanal</h2>
-  <div class="card"><div class="row">
+  <div class="liquidacion-cabecera"><h2>Liquidación semanal</h2><p>Revisá las recargas pendientes y prepará el pago de tu equipo.</p></div>
+  <div class="card liquidacion-filtros"><div class="row">
     <label>Fecha de pago<input type="date" id="viernes" value="${CFG.viernes}"></label>
     <button id="calc">Calcular</button>
     <span class="muted" id="periodo"></span>
@@ -66,7 +66,7 @@ async function vLiquidacion() {
   <p class="muted">Se toman las recargas pendientes desde el ${fecha(CFG.config.fecha_inicio)} hasta la fecha de pago elegida inclusive. Por defecto se paga los viernes; podés confirmar otra fecha. Antes de calcular se vuelve a leer la planilla.</p>
   </div>
   <div id="res"></div>
-  <h3>Liquidaciones anteriores</h3><div id="hist" class="card"></div>`;
+  <h3>Liquidaciones anteriores</h3><div id="hist" class="informes-grid"></div>`;
   $('#calc').onclick = tryRun(calcular);
   $('#viernes').onchange = tryRun(async () => {
     solicitudRecargas++;
@@ -101,19 +101,30 @@ async function calcular() {
       ${i.lineas.map((l) => `<div class="muted">${fecha(l.fecha)} · ${l.rol === 'CHOFER' ? 'Chofer' : 'Ayudante'} · ${esc(l.camion)} · fila ${l.fila} · ${money(l.importe)}</div>`).join('')}
     </details></td></tr>`).join('');
   $('#res').innerHTML = `${avisos}
-  <div class="card">
-    <div class="kpis"><div><span>Personas</span><b class="big">${p.items.length}</b></div>
-    <div><span>Total a pagar</span><b class="big" id="tot">${money(p.total)}</b></div></div>
+    <div class="resumen-tarjetas" aria-live="polite">
+      <div class="resumen-tarjeta"><span>Personas que reciben</span><b id="total-personas">0</b><small>Empleados seleccionados</small></div>
+      <div class="resumen-tarjeta"><span>Total de recargas</span><b id="total-recargas">0</b><small id="recargas-desglose">Chofer + ayudante</small></div>
+      <div class="resumen-tarjeta resumen-importe"><span>Total a pagar</span><b id="tot">${money(p.total)}</b><small>Importe de la selección</small></div>
+    </div>
+  <div class="card liquidacion-detalle">
+    <h3>Detalle por empleado</h3>
     <p class="muted">Concepto del recibo: ${esc(p.concepto)}</p>
     ${p.items.length ? `<div class="scroll"><table><thead><tr><th class="c">Pagar</th><th>Legajo</th><th>Empleado</th><th>Sucursal</th><th>Condición</th><th class="c">Chofer</th><th class="c">Ayudante</th><th></th><th class="n">Importe</th><th>Detalle</th></tr></thead>
     <tbody>${filas}</tbody></table></div>
     <p><button id="conf">Confirmar liquidación y generar recibos</button></p>` : '<p>No hay recargas pendientes para liquidar en este período.</p>'}
   </div>`;
   const recalc = () => {
-    const t = $$('.inc').reduce((s, c) => s + (c.checked ? Number(c.closest('tr').querySelector('.imp').dataset.v) : 0), 0);
-    $('#tot').textContent = money(t);
+    const claves = new Set($$('.inc').filter((c) => c.checked).map((c) => c.dataset.k));
+    const seleccion = p.items.filter((i) => claves.has(`${i.empleado_id}|${i.sucursal_id}`));
+    const resumen = resumenRecargas(seleccion);
+    $('#tot').textContent = money(resumen.total);
+    $('#total-personas').textContent = resumen.personas;
+    $('#total-recargas').textContent = resumen.recargas;
+    $('#recargas-desglose').textContent = `${resumen.chofer} de chofer · ${resumen.ayudante} de ayudante`;
+    if ($('#conf')) $('#conf').disabled = !seleccion.length;
   };
   $$('.inc').forEach((c) => { c.onchange = recalc; });
+  recalc();
   if ($('#conf')) {
     $('#conf').onclick = tryRun(async () => {
       if (v !== $('#viernes').value) throw new Error('La fecha cambió. Volvé a calcular.');
@@ -127,14 +138,24 @@ async function calcular() {
     });
   }
 }
+function resumenRecargas(items) {
+  const chofer = items.reduce((s, i) => s + Number(i.cant_chofer || 0), 0);
+  const ayudante = items.reduce((s, i) => s + Number(i.cant_ayudante || 0), 0);
+  return { personas: new Set(items.map((i) => i.empleado_id)).size,
+    recargas: chofer + ayudante, chofer, ayudante,
+    total: Math.round(items.reduce((s, i) => s + Number(i.importe), 0) * 100) / 100 };
+}
 async function historial() {
   const ls = (await api('/api/liquidaciones')).filter((l) => l.tipo !== 'OTROS');
-  $('#hist').innerHTML = ls.length ? `<table><thead><tr><th>#</th><th>Fecha de pago</th><th>Período</th><th class="c">Recibos</th><th>Números</th><th class="n">Total</th><th></th></tr></thead><tbody>
-    ${ls.map((l) => `<tr class="${l.anulada ? 'anulado' : ''}"><td>${l.id}</td><td>${fecha(l.fecha_pago)}</td><td>${fecha(l.desde)} → ${fecha(l.hasta)}</td>
-      <td class="c">${l.recibos}</td><td>${l.desde_numero ?? ''}${l.hasta_numero !== l.desde_numero ? ' a ' + l.hasta_numero : ''}</td><td class="n">${money(l.total)}</td>
-      <td><button class="chico sec" data-imp="${l.id}">Imprimir recibos</button>
-      ${l.anulada ? '' : `<button class="chico peligro" data-anu="${l.id}">Anular</button>`}</td></tr>`).join('')}
-    </tbody></table>` : '<span class="muted">Todavía no hay liquidaciones.</span>';
+  $('#hist').innerHTML = ls.length ? ls.map((l) => `<article class="informe-tarjeta ${l.anulada ? 'informe-anulado' : ''}">
+    <div class="informe-meta"><span>Liquidación #${l.id}</span><span class="chip ${l.anulada ? 'err' : 'liq'}">${l.anulada ? 'Anulada' : 'Confirmada'}</span></div>
+    <h3>Pago del ${fecha(l.fecha_pago)}</h3>
+    <p class="muted">Período: ${fecha(l.desde)} al ${fecha(l.hasta)}</p>
+    <b class="informe-total">${money(l.total)}</b>
+    <p>${l.recibos} recibos <span class="muted">· N.º ${l.desde_numero ?? '—'}${l.hasta_numero !== l.desde_numero ? ' a ' + l.hasta_numero : ''}</span></p>
+    <div class="informe-acciones"><button class="sec" data-imp="${l.id}">Imprimir recibos</button>
+    ${l.anulada ? '' : `<button class="peligro" data-anu="${l.id}">Anular</button>`}</div>
+    </article>`).join('') : '<div class="card muted">Todavía no hay liquidaciones.</div>';
   $$('[data-imp]').forEach((b) => { b.onclick = () => abrir(`/imprimir/recibos?liquidacion_id=${b.dataset.imp}`); });
   $$('[data-anu]').forEach((b) => {
     b.onclick = tryRun(async () => {
@@ -291,7 +312,7 @@ async function vInforme() {
     const t = inf.totales;
     $('#inf').innerHTML = `
     <p>VALIDAS: <strong>${({R:'R — Real',S:'S — Simulado',AMBOS:'Ambos'})[inf.validas]}</strong>. Ambos incluye registros sin clasificación. Sincronizá la planilla para actualizar VALIDAS.</p>
-    <div class="kpis"><div><span>Recargas chofer</span><b class="big">${t.cant_chofer}</b></div><div><span>Recargas ayudantes</span><b class="big">${t.cant_ayudante}</b></div>
+    <div class="kpis informe-kpis"><div><span>Total de recargas</span><b class="big">${Number(t.cant_chofer) + Number(t.cant_ayudante)}</b></div><div><span>Recargas chofer</span><b class="big">${t.cant_chofer}</b></div><div><span>Recargas ayudantes</span><b class="big">${t.cant_ayudante}</b></div>
     <div><span>Total chofer</span><b>${money(t.total_chofer)}</b></div><div><span>Total ayudantes</span><b>${money(t.total_ayudante)}</b></div>
     <div><span>TOTAL GENERAL</span><b class="big">${money(t.total)}</b></div><div><span>Pendiente</span><b>${money(t.pendiente)}</b></div></div>
     ${inf.sin_vincular.length ? `<div class="avisos">Sin vincular (no suman): ${inf.sin_vincular.map((s) => `${esc(s.nombre)} (${s.cant})`).join(', ')}</div>` : ''}

@@ -43,3 +43,25 @@ test('la consulta de la pantalla vigente sigue devolviendo sus datos',async()=>{
   e.responder({total:123});
   assert.equal((await tarea).total,123);
 });
+
+test('resumen de recargas distingue participaciones de personas entre sucursales',()=>{
+  const {contexto}=entorno();
+  const items=[
+    {empleado_id:1,sucursal_id:1,cant_chofer:2,cant_ayudante:0,importe:200},
+    {empleado_id:1,sucursal_id:2,cant_chofer:1,cant_ayudante:0,importe:100},
+    {empleado_id:2,sucursal_id:1,cant_chofer:0,cant_ayudante:3,importe:240},
+  ];
+  contexto.items=items;
+  const resumen=vm.runInContext('resumenRecargas(items)',contexto);
+  assert.deepEqual(JSON.parse(JSON.stringify(resumen)),{personas:2,recargas:6,chofer:3,ayudante:3,total:540});
+  const parcial=vm.runInContext('resumenRecargas(items.slice(0,2))',contexto);
+  assert.equal(parcial.personas,1);
+  assert.equal(parcial.recargas,3);
+  assert.equal(parcial.total,300);
+});
+
+test('resumen sin empleados seleccionados devuelve todos los totales en cero',()=>{
+  const {contexto}=entorno();
+  const resumen=vm.runInContext('resumenRecargas([])',contexto);
+  assert.deepEqual(JSON.parse(JSON.stringify(resumen)),{personas:0,recargas:0,chofer:0,ayudante:0,total:0});
+});
