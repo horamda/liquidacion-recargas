@@ -66,7 +66,7 @@ async function vLiquidacion() {
   <p class="muted">Se toman las recargas pendientes desde el ${fecha(CFG.config.fecha_inicio)} hasta la fecha de pago elegida inclusive. Por defecto se paga los viernes; podés confirmar otra fecha. Antes de calcular se vuelve a leer la planilla.</p>
   </div>
   <div id="res"></div>
-  <h3>Liquidaciones anteriores</h3><div id="hist" class="informes-grid"></div>`;
+  <h3>Liquidaciones anteriores</h3><div id="hist" class="historial-listado"></div>`;
   $('#calc').onclick = tryRun(calcular);
   $('#viernes').onchange = tryRun(async () => {
     solicitudRecargas++;
@@ -147,15 +147,16 @@ function resumenRecargas(items) {
 }
 async function historial() {
   const ls = (await api('/api/liquidaciones')).filter((l) => l.tipo !== 'OTROS');
-  $('#hist').innerHTML = ls.length ? ls.map((l) => `<article class="informe-tarjeta ${l.anulada ? 'informe-anulado' : ''}">
-    <div class="informe-meta"><span>Liquidación #${l.id}</span><span class="chip ${l.anulada ? 'err' : 'liq'}">${l.anulada ? 'Anulada' : 'Confirmada'}</span></div>
-    <h3>Pago del ${fecha(l.fecha_pago)}</h3>
-    <p class="muted">Período: ${fecha(l.desde)} al ${fecha(l.hasta)}</p>
-    <b class="informe-total">${money(l.total)}</b>
-    <p>${l.recibos} recibos <span class="muted">· N.º ${l.desde_numero ?? '—'}${l.hasta_numero !== l.desde_numero ? ' a ' + l.hasta_numero : ''}</span></p>
-    <div class="informe-acciones"><button class="sec" data-imp="${l.id}">Imprimir recibos</button>
-    ${l.anulada ? '' : `<button class="peligro" data-anu="${l.id}">Anular</button>`}</div>
-    </article>`).join('') : '<div class="card muted">Todavía no hay liquidaciones.</div>';
+  $('#hist').innerHTML = ls.length ? `<div class="historial-scroll" role="region" aria-label="Liquidaciones anteriores" tabindex="0"><table>
+    <thead><tr><th scope="col">Liquidación</th><th scope="col">Fecha de pago</th><th scope="col">Período</th><th scope="col">Estado</th><th scope="col" class="c">Recibos</th><th scope="col">Números</th><th scope="col" class="n">Total</th><th scope="col">Acciones</th></tr></thead>
+    <tbody>${ls.map((l) => `<tr class="${l.anulada ? 'historial-anulada' : ''}">
+      <td>#${l.id}</td><td>${fecha(l.fecha_pago)}</td><td>${fecha(l.desde)} al ${fecha(l.hasta)}</td>
+      <td><span class="chip ${l.anulada ? 'err' : 'liq'}">${l.anulada ? 'Anulada' : 'Confirmada'}</span></td>
+      <td class="c">${l.recibos}</td><td>${l.desde_numero ?? '—'}${l.hasta_numero !== l.desde_numero ? ' a ' + l.hasta_numero : ''}</td>
+      <td class="n historial-total">${money(l.total)}</td>
+      <td><div class="historial-acciones"><button class="chico sec" data-imp="${l.id}">Imprimir recibos</button>
+      ${l.anulada ? '' : `<button class="chico peligro" data-anu="${l.id}">Anular</button>`}</div></td>
+    </tr>`).join('')}</tbody></table></div>` : '<div class="card muted">Todavía no hay liquidaciones.</div>';
   $$('[data-imp]').forEach((b) => { b.onclick = () => abrir(`/imprimir/recibos?liquidacion_id=${b.dataset.imp}`); });
   $$('[data-anu]').forEach((b) => {
     b.onclick = tryRun(async () => {
