@@ -334,6 +334,42 @@ async function vInforme() {
   await ver();
 }
 
+async function vRecargasAnuales() {
+  const anio = Number(CFG.hoy.slice(0, 4));
+  main.innerHTML = `<h2>Recargas mensuales por año</h2>
+    <div class="card"><div class="row">
+      <label>Año<input type="number" id="anual-anio" min="1900" max="9998" step="1" value="${anio}"></label>
+      <label>VALIDAS<select id="anual-validas"><option value="AMBOS">Ambos</option><option value="R">R — Real</option><option value="S">S — Simulado</option></select></label>
+      <button id="anual-ver" class="sec">Ver</button>
+    </div></div><div id="anual-resultado" class="card" aria-live="polite"></div>`;
+  let solicitud = 0;
+  const ver = async () => {
+    const actual = ++solicitud;
+    const y = Number($('#anual-anio').value);
+    const validas = $('#anual-validas').value;
+    const resultado = $('#anual-resultado');
+    resultado.textContent = 'Cargando…';
+    try {
+      if (!Number.isInteger(y) || y < 1900 || y > 9998) throw new Error('Ingresá un año válido');
+      const inf = await api(`/api/recargas-anuales?anio=${y}&validas=${validas}`);
+      if (actual !== solicitud) return;
+      resultado.innerHTML = `<h3>Recargas de ${inf.anio}</h3>
+        <p class="muted">Cantidad de recargas por fecha de realización: chofer y ayudante, pagadas y pendientes, sumadas entre sucursales. Incluye todo el personal registrado, con cero cuando no tiene recargas. No incluye registros eliminados ni personas sin vincular a un empleado.</p>
+        ${inf.filas.length ? `<div class="scroll"><table class="recargas-anuales"><thead><tr><th scope="col">Legajo</th><th scope="col">Empleado</th>${MESES.map((m) => `<th scope="col" class="c">${m}</th>`).join('')}<th scope="col" class="c">Total anual</th></tr></thead>
+        <tbody>${inf.filas.map((f) => `<tr><td>${esc(f.legajo ?? '')}</td><th scope="row">${esc(f.nombre)}</th>${f.meses.map((n) => `<td class="c">${n}</td>`).join('')}<td class="c"><b>${f.total}</b></td></tr>`).join('')}</tbody>
+        <tfoot><tr class="total"><th scope="row" colspan="2">TOTAL</th>${inf.totales.meses.map((n) => `<td class="c">${n}</td>`).join('')}<td class="c">${inf.totales.total}</td></tr></tfoot></table></div>` : '<p>No hay empleados registrados.</p>'}`;
+    } catch (e) {
+      if (actual !== solicitud || e.vistaDescartada) return;
+      resultado.textContent = e.message;
+      throw e;
+    }
+  };
+  $('#anual-ver').onclick = tryRun(ver);
+  $('#anual-anio').onchange = tryRun(ver);
+  $('#anual-validas').onchange = tryRun(ver);
+  await ver();
+}
+
 // ================= Empleados =================
 async function vEmpleados() {
   const [emps, sinv] = await Promise.all([api('/api/empleados'), api('/api/sin-vincular')]);
@@ -497,7 +533,7 @@ async function vConfig() {
 }
 
 // ================= Router =================
-const VISTAS = { 'horas-extras': vFichaya, 'horas-manuales': vHorasExtras, liquidacion: vLiquidacion, recargas: vRecargas, recibos: vRecibos, otros: vOtros, directos: vDirectos, informe: vInforme, empleados: vEmpleados, tarifas: vTarifas, anotaciones: vAnotaciones, config: vConfig };
+const VISTAS = { 'recargas-anuales': vRecargasAnuales, 'horas-extras': vFichaya, 'horas-manuales': vHorasExtras, liquidacion: vLiquidacion, recargas: vRecargas, recibos: vRecibos, otros: vOtros, directos: vDirectos, informe: vInforme, empleados: vEmpleados, tarifas: vTarifas, anotaciones: vAnotaciones, config: vConfig };
 async function route() {
   vistaActual++;
   const k = (location.hash || '#liquidacion').slice(1);

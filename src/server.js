@@ -7,6 +7,7 @@ const { migrate } = require('./migrate');
 const { getConfig, setConfig } = require('./config');
 const planilla = require('./planilla');
 const liq = require('./liquidacion');
+const { informeAnual } = require('./recargas-anuales');
 const recibos = require('./recibos');
 const otros = require('./otros');
 const conceptos = require('./conceptos');
@@ -270,6 +271,7 @@ app.post('/api/recibos/:id/anular', h(async (req, res) => res.json(await recibos
 
 // ---------- Informe ----------
 app.get('/api/informe', h(async (req, res) => res.json(await liq.informeMensual(Number(req.query.anio), Number(req.query.mes), req.query.validas))));
+app.get('/api/recargas-anuales', h(async (req, res) => res.json(await informeAnual(Number(req.query.anio), req.query.validas))));
 
 // ---------- Impresión (HTML listo para imprimir / guardar como PDF) ----------
 app.get('/imprimir/recibos', h(async (req, res) => {
