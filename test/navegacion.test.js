@@ -65,3 +65,20 @@ test('resumen sin empleados seleccionados devuelve todos los totales en cero',()
   const resumen=vm.runInContext('resumenRecargas([])',contexto);
   assert.deepEqual(JSON.parse(JSON.stringify(resumen)),{personas:0,recargas:0,chofer:0,ayudante:0,total:0});
 });
+
+test('personas a cobrar cuenta una vez a cada empleado con algún importe positivo',()=>{
+  const {contexto}=entorno();
+  contexto.items=[
+    {empleado_id:1,sucursal_id:1,importe:200},
+    {empleado_id:'1',sucursal_id:2,importe:100},
+    {empleado_id:2,sucursal_id:1,importe:0},
+    {empleado_id:3,sucursal_id:1,importe:-50},
+    {empleado_id:4,sucursal_id:1,importe:0},
+    {empleado_id:4,sucursal_id:2,importe:80},
+  ];
+  assert.equal(vm.runInContext('personasUnicasACobrar(items)',contexto),2);
+  assert.equal(vm.runInContext('personasUnicasACobrar(items.slice(1))',contexto),2);
+  assert.equal(vm.runInContext('personasUnicasACobrar(items.slice(2))',contexto),1);
+  assert.equal(vm.runInContext('personasUnicasACobrar(items.slice(2,5))',contexto),0);
+  assert.equal(vm.runInContext('personasUnicasACobrar([])',contexto),0);
+});

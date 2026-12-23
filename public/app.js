@@ -104,6 +104,7 @@ async function calcular() {
     <div class="resumen-tarjetas" aria-live="polite">
       <div class="resumen-tarjeta"><span>Personas que reciben</span><b id="total-personas">0</b><small>Empleados seleccionados</small></div>
       <div class="resumen-tarjeta"><span>Total de recargas</span><b id="total-recargas">0</b><small id="recargas-desglose">Chofer + ayudante</small></div>
+      <div class="resumen-tarjeta"><span>Personas únicas a cobrar</span><b id="total-personas-unicas">0</b><small>Con importe positivo, sin repetir entre sucursales</small></div>
       <div class="resumen-tarjeta resumen-importe"><span>Total a pagar</span><b id="tot">${money(p.total)}</b><small>Importe de la selección</small></div>
     </div>
   <div class="card liquidacion-detalle">
@@ -119,6 +120,7 @@ async function calcular() {
     const resumen = resumenRecargas(seleccion);
     $('#tot').textContent = money(resumen.total);
     $('#total-personas').textContent = resumen.personas;
+    $('#total-personas-unicas').textContent = personasUnicasACobrar(seleccion);
     $('#total-recargas').textContent = resumen.recargas;
     $('#recargas-desglose').textContent = `${resumen.chofer} de chofer · ${resumen.ayudante} de ayudante`;
     if ($('#conf')) $('#conf').disabled = !seleccion.length;
@@ -137,6 +139,9 @@ async function calcular() {
       await historial(); await calcular();
     });
   }
+}
+function personasUnicasACobrar(items) {
+  return new Set(items.filter((i) => Number(i.importe) > 0).map((i) => String(i.empleado_id))).size;
 }
 function resumenRecargas(items) {
   const chofer = items.reduce((s, i) => s + Number(i.cant_chofer || 0), 0);
