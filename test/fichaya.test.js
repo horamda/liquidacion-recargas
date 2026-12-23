@@ -40,7 +40,8 @@ test('rango mensual y resumen: mantiene ceros, revisiones y separa aprobadas de 
 test('rechaza datos incompletos, duplicados, negativos y fuera del sector',()=>{
  assert.throws(()=>resumir({...payload(),count:2},1,rango),/incompleta/);
  assert.throws(()=>resumir(payload([fila,fila]),1,rango),/duplicadas/);
- assert.throws(()=>resumir(payload([{...fila,sector_nombre:'Reparto'}]),1,rango),/alcance/);
+ for (const sector_nombre of ['OPERACIONES','Almacén','ALMACEN']) assert.equal(resumir(payload([{...fila,sector_nombre}]),1,rango).resumen.length,1);
+ for (const sector_nombre of ['Reparto','VENTAS',null]) assert.throws(()=>resumir(payload([{...fila,sector_nombre}]),1,rango),/alcance/);
  assert.throws(()=>resumir(payload([{...fila,minutos_excedente:-1}]),1,rango),/minutos/);
 });
 test('login, filtro de empresa y mes, caché y consultas concurrentes',async()=>{

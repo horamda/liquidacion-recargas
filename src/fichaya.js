@@ -1,6 +1,9 @@
 const { mesValido } = require('./horas-extras');
 const { pool } = require('./db');
 
+// Mismo alcance que GET /api/v1/external/horas-extras de Fichaya (nombres normalizados).
+const SECTORES = ['operaciones','almacen','logistica'];
+
 function calcularImportes(datos, tarifas, asignaciones) {
  const resumen = datos.resumen.map((r) => {
    const tarifa = tarifas.find((t) => t.id === asignaciones.find((a) => a.empleado_id === r.empleado_id)?.tarifa_id);
@@ -36,7 +39,7 @@ function resumir(payload, empresa, rango) {
  const campos = ['minutos_programados','minutos_fichados','minutos_trabajados','minutos_ordinarios','minutos_excedente','minutos_extras_aprobados'];
  const normalizar = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/\s+/g,' ');
  const dias = payload.data.map((r) => {
-   if (r.empresa_id !== empresa || !Number.isSafeInteger(r.empleado_id) || !Number.isSafeInteger(r.sucursal_id) || normalizar(r.sector_nombre) !== 'logistica' || !['casa central','dolores'].includes(normalizar(r.sucursal_nombre)) || !/^\d{4}-\d{2}-\d{2}$/.test(r.fecha) || r.fecha < rango.fecha_desde || r.fecha > rango.fecha_hasta) throw new Error('Fichaya devolvió datos fuera del alcance solicitado');
+   if (r.empresa_id !== empresa || !Number.isSafeInteger(r.empleado_id) || !Number.isSafeInteger(r.sucursal_id) || !SECTORES.includes(normalizar(r.sector_nombre)) || !['casa central','dolores'].includes(normalizar(r.sucursal_nombre)) || !/^\d{4}-\d{2}-\d{2}$/.test(r.fecha) || r.fecha < rango.fecha_desde || r.fecha > rango.fecha_hasta) throw new Error('Fichaya devolvió datos fuera del alcance solicitado');
    const key = `${r.empleado_id}|${r.fecha}`;
    if (claves.has(key)) throw new Error('Fichaya devolvió jornadas duplicadas');
    claves.add(key);

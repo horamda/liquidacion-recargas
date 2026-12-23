@@ -57,7 +57,7 @@ Para probar sin conexión a internet se puede usar una copia local de la planill
 
 ## Consulta online de Fichaya
 
-La solapa Horas extras abre la consulta online por mes, empleado y sede. Usa `GET /api/v1/external/horas-extras` desde el servidor y muestra todos los empleados devueltos por ese endpoint, también cuando no tienen extras. Incluye detalle diario, horas normales, trabajadas, excedente y aprobadas, y alertas de revisión. La carga manual y sus liquidaciones siguen disponibles mediante el enlace de la vista online.
+La solapa Horas extras abre la consulta online por mes, empleado y sede. Usa `GET /api/v1/external/horas-extras` desde el servidor y muestra todos los empleados devueltos por ese endpoint (sectores Operaciones, Almacén y Logística de Casa Central y Dolores), también cuando no tienen extras. Incluye detalle diario, horas normales, trabajadas, excedente y aprobadas, y alertas de revisión. La carga manual y sus liquidaciones siguen disponibles mediante el enlace de la vista online.
 
 Configurar en el servicio de esta aplicación: `FICHAYA_BASE_URL` (por defecto `https://control-asistencia.up.railway.app`), `FICHAYA_USERNAME`, `FICHAYA_PASSWORD` y `FICHAYA_EMPRESA_ID` con el ID real. Usar el usuario técnico y su contraseña original; no el hash ni credenciales del panel. Las credenciales y el token permanecen en el servidor. Reiniciar el servicio después de configurarlas.
 
