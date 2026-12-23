@@ -335,10 +335,10 @@ async function vInforme() {
 }
 
 async function vRecargasAnuales() {
-  const anio = Number(CFG.hoy.slice(0, 4));
+  const anio = Math.max(2027, Number(CFG.hoy.slice(0, 4)));
   main.innerHTML = `<h2>Recargas mensuales por año</h2>
     <div class="card"><div class="row">
-      <label>Año<input type="number" id="anual-anio" min="1900" max="9998" step="1" value="${anio}"></label>
+      <label>Hasta el año<input type="number" id="anual-anio" min="2026" max="9998" step="1" value="${anio}"></label>
       <label>VALIDAS<select id="anual-validas"><option value="AMBOS">Ambos</option><option value="R">R — Real</option><option value="S">S — Simulado</option></select></label>
       <button id="anual-ver" class="sec">Ver</button>
     </div></div><div id="anual-resultado" class="card" aria-live="polite"></div>`;
@@ -350,14 +350,14 @@ async function vRecargasAnuales() {
     const resultado = $('#anual-resultado');
     resultado.textContent = 'Cargando…';
     try {
-      if (!Number.isInteger(y) || y < 1900 || y > 9998) throw new Error('Ingresá un año válido');
+      if (!Number.isInteger(y) || y < 2026 || y > 9998) throw new Error('Ingresá un año desde 2026');
       const inf = await api(`/api/recargas-anuales?anio=${y}&validas=${validas}`);
       if (actual !== solicitud) return;
-      resultado.innerHTML = `<h3>Recargas de ${inf.anio}</h3>
-        <p class="muted">Cantidad de recargas por fecha de realización: chofer y ayudante, pagadas y pendientes, sumadas entre sucursales. Incluye todo el personal registrado, con cero cuando no tiene recargas. No incluye registros eliminados ni personas sin vincular a un empleado.</p>
-        ${inf.filas.length ? `<div class="scroll"><table class="recargas-anuales"><thead><tr><th scope="col">Legajo</th><th scope="col">Empleado</th>${MESES.map((m) => `<th scope="col" class="c">${m}</th>`).join('')}<th scope="col" class="c">Total anual</th></tr></thead>
+      resultado.innerHTML = `<h3>Recargas desde DIC26 hasta DIC${String(inf.anio).slice(-2)}</h3>
+        <p class="muted">Cantidad de recargas por fecha de realización: chofer y ayudante, pagadas y pendientes, sumadas entre sucursales. Solo personal logístico (choferes y ayudantes), con cero cuando no tiene recargas. El informe comienza el 01/12/2026. No incluye registros eliminados ni personas sin vincular a un empleado.</p>
+        ${inf.filas.length ? `<div class="scroll"><table class="recargas-anuales"><thead><tr><th scope="col">Legajo</th><th scope="col">Empleado</th>${inf.periodos.map((p) => `<th scope="col" class="c">${MESES[p.mes - 1].slice(0, 3).toUpperCase()}${String(p.anio).slice(-2)}</th>`).join('')}<th scope="col" class="c">Total acumulado</th></tr></thead>
         <tbody>${inf.filas.map((f) => `<tr><td>${esc(f.legajo ?? '')}</td><th scope="row">${esc(f.nombre)}</th>${f.meses.map((n) => `<td class="c">${n}</td>`).join('')}<td class="c"><b>${f.total}</b></td></tr>`).join('')}</tbody>
-        <tfoot><tr class="total"><th scope="row" colspan="2">TOTAL</th>${inf.totales.meses.map((n) => `<td class="c">${n}</td>`).join('')}<td class="c">${inf.totales.total}</td></tr></tfoot></table></div>` : '<p>No hay empleados registrados.</p>'}`;
+        <tfoot><tr class="total"><th scope="row" colspan="2">TOTAL</th>${inf.totales.meses.map((n) => `<td class="c">${n}</td>`).join('')}<td class="c">${inf.totales.total}</td></tr></tfoot></table></div>` : '<p>No hay empleados logísticos registrados.</p>'}`;
     } catch (e) {
       if (actual !== solicitud || e.vistaDescartada) return;
       resultado.textContent = e.message;
