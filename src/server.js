@@ -271,7 +271,7 @@ app.post('/api/recibos/:id/anular', h(async (req, res) => res.json(await recibos
 
 // ---------- Informe ----------
 app.get('/api/informe', h(async (req, res) => res.json(await liq.informeMensual(Number(req.query.anio), Number(req.query.mes), req.query.validas))));
-app.get('/api/recargas-anuales', h(async (req, res) => res.json(await informeAnual(Number(req.query.anio), req.query.validas))));
+app.get('/api/recargas-anuales', h(async (req, res) => res.json(await informeAnual(Number(req.query.anio), req.query.validas, req.query.sucursal_id))));
 
 // ---------- Impresión (HTML listo para imprimir / guardar como PDF) ----------
 app.get('/imprimir/recibos', h(async (req, res) => {

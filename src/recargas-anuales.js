@@ -1,9 +1,11 @@
 const { pool } = require('./db');
 
-async function informeAnual(anio, validas = 'AMBOS', client = pool) {
+async function informeAnual(anio, validas = 'AMBOS', sucursalId = null, client = pool) {
   if (!Number.isInteger(anio) || anio < 2026 || anio > 9998) throw new Error('Año inválido');
   validas = String(validas).trim().toUpperCase();
   if (!['AMBOS', 'R', 'S'].includes(validas)) throw new Error('Filtro VALIDAS inválido');
+  const sucursal = sucursalId == null || sucursalId === '' ? null : Number(sucursalId);
+  if (sucursal !== null && (!Number.isSafeInteger(sucursal) || sucursal <= 0)) throw new Error('Sucursal inválida');
   const { rows } = await client.query(
     `SELECT e.id AS empleado_id, e.legajo, e.nombre, c.mes, c.anio, c.cantidad
      FROM empleados e
@@ -12,11 +14,12 @@ async function informeAnual(anio, validas = 'AMBOS', client = pool) {
        FROM recarga_personas p JOIN recargas r ON r.id = p.recarga_id
        WHERE r.fecha >= $1 AND r.fecha < $2 AND NOT r.eliminada_en_planilla
          AND ($3 = 'AMBOS' OR r.validas = $3)
+         AND ($4::int IS NULL OR r.sucursal_id = $4)
        GROUP BY p.empleado_id, EXTRACT(YEAR FROM r.fecha), EXTRACT(MONTH FROM r.fecha)
      ) c ON c.empleado_id = e.id
      WHERE UPPER(TRIM(e.puesto)) IN ('CHOFER', 'AYUDANTE')
      ORDER BY e.legajo NULLS LAST, e.nombre, e.id, c.mes`,
-    ['2026-12-01', `${anio + 1}-01-01`, validas],
+    ['2026-12-01', `${anio + 1}-01-01`, validas, sucursal],
   );
   const empleados = new Map();
   const periodos = Array.from({ length: (anio - 2026) * 12 + 1 }, (_, i) => {
@@ -36,7 +39,7 @@ async function informeAnual(anio, validas = 'AMBOS', client = pool) {
     f.total += cantidad;
     meses[indice] += cantidad;
   }
-  return { anio, validas, periodos, filas: [...empleados.values()], totales: { meses, total: meses.reduce((s, n) => s + n, 0) } };
+  return { anio, validas, sucursal_id: sucursal, periodos, filas: [...empleados.values()], totales: { meses, total: meses.reduce((s, n) => s + n, 0) } };
 }
 
 module.exports = { informeAnual };

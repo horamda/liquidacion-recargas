@@ -27,6 +27,15 @@ const fila={empresa_id:1,empleado_id:7,sucursal_id:10,sucursal_nombre:'Casa Cent
 const payload=(data=[fila]) => ({...rango,data,count:data.length,calculado_at:'2026-12-08T10:00:00'});
 const cfg=() => ({base:'https://fichaya.example',username:'tecnico',password:'secreto',empresa:1,faltantes:[]});
 const respuesta=(data,status=200) => ({ok:status>=200&&status<300,status,json:async()=>data});
+
+test('conserva tramos de Fichaya para calcular horas con las reglas locales', () => {
+ const tramos=[{ingreso:'2026-12-01T07:00:00',egreso:'2026-12-01T17:00:00',completo:true,automatico:false,minutos:600,horas:10}];
+ const datos=resumir(payload([{...fila,tramos,horas_totales:10,cantidad_tramos:1}]),1,rango);
+ assert.deepEqual(datos.dias[0].tramos,tramos);
+ assert.equal(datos.dias[0].horas_totales,10);
+ const {calcularMes,REGLAS_DEFAULT}=require('../src/fichaya-jornadas');
+ assert.equal(calcularMes(datos,REGLAS_DEFAULT).resumen[0].extras,120);
+});
 test('rango mensual y resumen: mantiene ceros, revisiones y separa aprobadas de excedente',()=>{
  assert.equal(rangoMes('2028-02').fecha_hasta,'2028-02-29');
  assert.throws(()=>rangoMes('2026-13'),/Mes/);

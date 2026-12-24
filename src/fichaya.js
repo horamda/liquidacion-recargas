@@ -1,5 +1,6 @@
 const { mesValido } = require('./horas-extras');
 const { pool } = require('./db');
+const { REGLAS_DEFAULT, validarReglas, calcularMes } = require('./fichaya-jornadas');
 
 // Mismo alcance que GET /api/v1/external/horas-extras de Fichaya (nombres normalizados).
 const SECTORES = ['operaciones','almacen','logistica'];
@@ -46,6 +47,11 @@ function resumir(payload, empresa, rango) {
    for (const campo of campos) if (!Number.isFinite(r[campo]) || r[campo] < 0) throw new Error('Fichaya devolvió minutos inválidos');
    // Solo conservamos los campos necesarios para la consulta de horas.
    const dia = { empleado_id:r.empleado_id, sucursal_id:r.sucursal_id, sucursal:r.sucursal_nombre, legajo:r.legajo, empleado:[r.apellido,r.nombre].filter(Boolean).join(', '), fecha:r.fecha, estado_jornada:r.estado_jornada, estado_horas_extras:r.estado_horas_extras, observacion:r.observacion || '' };
+   dia.tramos = r.tramos;
+   dia.ingreso = r.ingreso;
+   dia.egreso = r.egreso;
+   dia.horas_totales = r.horas_totales;
+   dia.cantidad_tramos = r.cantidad_tramos;
    campos.forEach((campo) => { dia[campo] = r[campo]; });
    const grupoKey = `${r.empleado_id}|${r.sucursal_id}`;
    const grupo = grupos.get(grupoKey) || { empleado_id:dia.empleado_id, sucursal_id:dia.sucursal_id, sucursal:dia.sucursal, legajo:dia.legajo, empleado:dia.empleado, dias:0, revisar:0, pendientes:0, ...Object.fromEntries(campos.map((c) => [c,0])) };
@@ -103,6 +109,23 @@ function crearCliente(fetchImpl = fetch, leerConfig = configuracion) {
 }
 function registrar(app,h) {
  const cliente=crearCliente();
+ const claveReglas = (mes) => {
+   const cfg = configuracion();
+   if (!Number.isSafeInteger(cfg.empresa) || cfg.empresa <= 0) throw new Error('Falta configurar FICHAYA_EMPRESA_ID');
+   return `fichaya_reglas_${cfg.empresa}_${mesValido(mes)}`;
+ };
+ const leerReglas = async (mes) => {
+   const { rows } = await pool.query('SELECT valor FROM config WHERE clave=$1', [claveReglas(mes)]);
+   return rows.length ? validarReglas(JSON.parse(rows[0].valor)) : { ...REGLAS_DEFAULT };
+ };
+ app.get('/api/fichaya/reglas', h(async (req,res) => {
+   res.set('Cache-Control','no-store').json(await leerReglas(req.query.mes));
+ }));
+ app.put('/api/fichaya/reglas', h(async (req,res) => {
+   const clave = claveReglas(req.body?.mes), reglas = validarReglas(req.body?.reglas);
+   await pool.query('INSERT INTO config(clave,valor) VALUES ($1,$2) ON CONFLICT(clave) DO UPDATE SET valor=EXCLUDED.valor', [clave, JSON.stringify(reglas)]);
+   res.json(reglas);
+ }));
  app.get('/api/fichaya/estado',h(async (req,res) => {
    const cfg=configuracion(); res.set('Cache-Control','no-store').json({configurado:!cfg.faltantes.length,faltantes:cfg.faltantes});
  }));
@@ -113,7 +136,8 @@ function registrar(app,h) {
      pool.query('SELECT * FROM extras_tarifas WHERE mes=$1 ORDER BY tipo',[mes]),
      pool.query('SELECT empleado_id::float8 AS empleado_id,tarifa_id FROM extras_fichaya_tarifas WHERE empresa_id=$1 AND mes=$2',[cfg.empresa,mes])
    ]);
-   res.set('Cache-Control','no-store').json(calcularImportes(datos,tarifas.rows,asignaciones.rows));
+   const reglas = await leerReglas(mes);
+   res.set('Cache-Control','no-store').json({ ...calcularImportes(datos,tarifas.rows,asignaciones.rows), calculo: calcularMes(datos, reglas) });
  }));
  app.put('/api/fichaya/tarifa',h(async (req,res) => {
    const mes=mesValido(req.body?.mes), empleado=Number(req.body?.empleado_id), tarifa=Number(req.body?.tarifa_id), cfg=configuracion();

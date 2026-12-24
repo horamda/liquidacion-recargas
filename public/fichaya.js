@@ -8,17 +8,57 @@ async function vFichaya() {
  <label>Sede<select id="fsede"><option value="">Ambas sedes</option></select></label>
  <label>Buscar empleado o legajo<input id="fbuscar" type="search"></label>
  <button id="factualizar">Actualizar</button><label>Actualizar cada minuto<input id="fauto" type="checkbox" checked></label></div>
+ <div class="card"><h3>Reglas de horas extras del mes</h3><p>Sumamos los tramos completos de cada día y calculamos lo que supera el límite. Los días cortos no descuentan extras de otros días. Guardar afecta solo al mes seleccionado.</p>
+ <div class="row"><label>Lunes a viernes (horas)<input id="freg-semana" type="number" min="0" max="24" step="0.25" value="8"></label>
+ <label>Sábado (horas)<input id="freg-sabado" type="number" min="0" max="24" step="0.25" value="4"></label>
+ <label>Domingo (horas)<input id="freg-domingo" type="number" min="0" max="24" step="0.25" value="0"></label>
+ <button id="freg-guardar" disabled>Guardar reglas y recalcular</button></div><p>Un límite de 0 cuenta todas las horas como extras.</p><p id="freg-estado" role="status"></p></div>
  <p id="festado" role="status"></p><div id="fresultado"></div>
- <div class="card"><p>Las horas normales y el excedente se calculan en Fichaya según el horario programado y los descansos computables del empleado. Los horarios cortados y nocturnos se resuelven allí.</p>
+ <div class="card"><p>El resumen por fichadas suma los tramos completos, sin los descansos entre tramos. Las extras se calculan diariamente con los límites guardados para este mes y luego se suman. Los turnos nocturnos se asignan al día de ingreso. Las jornadas con fichadas incompletas, superpuestas, salidas automáticas o estado revisar quedan pendientes de revisión.</p>
+ <p>La información de aprobación e importes estimados de Fichaya se muestra aparte: usa sus horarios programados y sus estados de aprobación.</p>
  <p>Extras detectadas = excedente sobre lo programado. Extras aprobadas incluye aprobadas, liquidadas y compensadas: no son necesariamente horas pendientes de pago y no se suman al excedente. Una jornada «revisar» requiere corregir sus fichajes aunque muestre cero extras. Un turno abierto solo suma pares de entrada/salida completos.</p>
  <p>Primera versión: importe estimado con valor final por hora extra, sin recargos adicionales. Solo incluye estado aprobada y jornadas sin marca revisar. No registra pagos ni cierra liquidaciones. Las tarifas se asignan por empleado y mes y se conservan al actualizar.</p><a href="#horas-manuales">Configurar importes por puesto y mes</a></div>`;
  const raiz=$('#fresultado'), estado=$('#festado'), mes=$('#fmes'), sede=$('#fsede'), buscar=$('#fbuscar'), auto=$('#fauto'), boton=$('#factualizar');
+ const reglaEstado=$('#freg-estado'), guardarReglas=$('#freg-guardar');
+ const camposReglas=['semana','sabado','domingo'];
+ let solicitudReglas=0;
+ const llenarReglas=(reglas) => camposReglas.forEach((k) => { $('#freg-'+k).value=reglas[k]===null?'':reglas[k]/60; });
+ async function cargarReglas() {
+   const actual=++solicitudReglas, periodo=mes.value;
+   guardarReglas.disabled=true;
+   reglaEstado.textContent='Cargando reglas…';
+   try {
+     const reglas=await api('/api/fichaya/reglas?mes='+encodeURIComponent(periodo));
+     if(!raiz.isConnected || actual!==solicitudReglas) return;
+     llenarReglas(reglas); guardarReglas.disabled=false; reglaEstado.textContent='Reglas del mes '+periodo;
+   } catch(e) { if(raiz.isConnected && actual===solicitudReglas) reglaEstado.textContent=e.message; }
+ }
+ function tablaCalculo() {
+   if(!datos.calculo) return '';
+   const q=buscar.value.trim().toLocaleLowerCase('es');
+   const filas=datos.calculo.resumen.filter((r) => (!sede.value || String(r.sucursal_id)===sede.value) && `${r.empleado} ${r.legajo || ''}`.toLocaleLowerCase('es').includes(q));
+   const mostrar=(n) => n===null?'Pendiente':horas(n);
+   const marca=(s) => s?esc(s.replace('T',' ')):'—';
+   const total=(k) => horas(filas.reduce((s,r) => s+r[k],0));
+   return `<div class="card"><h3>Horas por fichadas y extras calculadas del mes</h3>
+   <p>Límites aplicados: lunes a viernes ${mostrar(datos.calculo.reglas.semana)} · sábado ${mostrar(datos.calculo.reglas.sabado)} · domingo ${mostrar(datos.calculo.reglas.domingo)}.</p>
+   <p>Trabajadas: <b>${total('trabajados')}</b> · Normales calculadas: <b>${total('normales')}</b> · Extras calculadas: <b>${total('extras')}</b></p>
+   <p>Las extras se calculan con las reglas guardadas del mes, independientemente de la aprobación en Fichaya. Los días pendientes de revisión no suman normales ni extras; sus tramos completos sí se muestran en trabajadas. Este cálculo no genera pagos.</p>
+   <div class="scroll"><table><thead><tr><th>Legajo</th><th>Empleado</th><th>Sede</th><th>Trabajadas</th><th>Normales</th><th>Extras calculadas</th><th>Días pendientes</th><th>Detalle diario y tramos</th></tr></thead><tbody>
+   ${filas.map((r) => `<tr><td>${esc(r.legajo)}</td><td>${esc(r.empleado)}</td><td>${esc(r.sucursal)}</td><td>${horas(r.trabajados)}</td><td>${horas(r.normales)}</td><td><b>${horas(r.extras)}</b></td><td>${r.pendientes}</td><td><details><summary>Ver días</summary>
+   ${datos.calculo.dias.filter((d) => d.empleado_id===r.empleado_id && d.sucursal_id===r.sucursal_id).sort((a,b) => a.fecha.localeCompare(b.fecha)).map((d) => `<div class="card"><b>${fecha(d.fecha)}</b>
+   <p>Trabajadas: ${mostrar(d.trabajados)} · Límite: ${mostrar(d.limite)} · Normales: ${mostrar(d.normales)} · Extras: ${mostrar(d.extras)}</p>
+   ${d.motivo?`<p class="avisos">${esc(d.motivo)}</p>`:''}
+   ${(d.tramos || []).map((t) => `<p>${marca(t.ingreso)} → ${marca(t.egreso)}${!t.completo?' · Incompleto':''}${t.automatico?' · Salida automática':''}</p>`).join('')}
+   <p>${esc(d.observacion)}</p></div>`).join('')}</details></td></tr>`).join('')}
+   </tbody></table></div>${filas.length?'':'<p>No hay personal para estos filtros.</p>'}</div>`;
+ }
  function dibujar() {
    if (!datos) return;
    const q=buscar.value.trim().toLocaleLowerCase('es');
    const filas=datos.resumen.filter((r) => (!sede.value || String(r.sucursal_id)===sede.value) && `${r.empleado} ${r.legajo || ''}`.toLocaleLowerCase('es').includes(q));
    const suma=(campo) => horas(filas.reduce((s,r) => s+r[campo],0));
-   raiz.innerHTML=`<div class="card"><h3>Importes estimados del mes</h3><p>Asigná a cada persona un tipo de puesto. La tarifa es el importe final de una hora extra.</p><p>Total con tarifa asignada: <strong>${money(filas.reduce((s,r) => s+Math.round((r.importe || 0)*100),0)/100)}</strong> · ${filas.filter((r) => r.minutos_a_liquidar>0 && r.importe===null).length} personas con horas sin valorizar.</p><div class="scroll"><table><thead><tr><th>Empleado</th><th>Sede</th><th>Horas a liquidar</th><th>Tarifa del mes</th><th>Importe estimado</th></tr></thead><tbody>${filas.map((r) => `<tr><td>${esc(r.empleado)}</td><td>${esc(r.sucursal)}</td><td>${horas(r.minutos_a_liquidar)}</td><td><select data-ftarifa="${r.empleado_id}"><option value="0">Sin tarifa</option>${datos.tarifas.map((t) => `<option value="${t.id}" ${r.tarifa_id===t.id?'selected':''}>${esc(t.tipo)} · ${money(t.importe)}/h</option>`).join('')}</select></td><td>${r.importe===null?'Sin valorizar':money(r.importe)}</td></tr>`).join('')}</tbody></table></div><p>${datos.tarifas.length?'':'Cargá primero las tarifas del mes en Configurar importes por puesto y mes.'}</p></div>`+
+   raiz.innerHTML=tablaCalculo()+`<div class="card"><h3>Importes estimados de extras aprobadas en Fichaya</h3><p>Asigná a cada persona un tipo de puesto. La tarifa es el importe final de una hora extra.</p><p>Total con tarifa asignada: <strong>${money(filas.reduce((s,r) => s+Math.round((r.importe || 0)*100),0)/100)}</strong> · ${filas.filter((r) => r.minutos_a_liquidar>0 && r.importe===null).length} personas con horas sin valorizar.</p><div class="scroll"><table><thead><tr><th>Empleado</th><th>Sede</th><th>Horas a liquidar</th><th>Tarifa del mes</th><th>Importe estimado</th></tr></thead><tbody>${filas.map((r) => `<tr><td>${esc(r.empleado)}</td><td>${esc(r.sucursal)}</td><td>${horas(r.minutos_a_liquidar)}</td><td><select data-ftarifa="${r.empleado_id}"><option value="0">Sin tarifa</option>${datos.tarifas.map((t) => `<option value="${t.id}" ${r.tarifa_id===t.id?'selected':''}>${esc(t.tipo)} · ${money(t.importe)}/h</option>`).join('')}</select></td><td>${r.importe===null?'Sin valorizar':money(r.importe)}</td></tr>`).join('')}</tbody></table></div><p>${datos.tarifas.length?'':'Cargá primero las tarifas del mes en Configurar importes por puesto y mes.'}</p></div>`+
    `<div class="card kpis"><div><span>Personas</span><b class="big">${new Set(filas.map((r) => r.empleado_id)).size}</b></div><div><span>Normales</span><b class="big">${suma('minutos_ordinarios')}</b></div><div><span>Extras detectadas</span><b class="big">${suma('minutos_excedente')}</b></div><div><span>Extras aprobadas*</span><b class="big">${suma('minutos_extras_aprobados')}</b></div></div>
    <div class="card scroll"><table><thead><tr><th>Legajo</th><th>Empleado</th><th>Sede</th><th>Trabajadas</th><th>Normales</th><th>Extras detectadas</th><th>Extras aprobadas*</th><th>Estado</th><th>Detalle diario</th></tr></thead><tbody>${filas.map((r) => `<tr><td>${esc(r.legajo)}</td><td>${esc(r.empleado)}</td><td>${esc(r.sucursal)}</td><td>${horas(r.minutos_trabajados)}</td><td>${horas(r.minutos_ordinarios)}</td><td>${horas(r.minutos_excedente)}</td><td>${horas(r.minutos_extras_aprobados)}</td><td>${r.revisar?`<span class="chip err">${r.revisar} a revisar</span>`:''}${r.pendientes?`<span class="chip pend">${r.pendientes} pendientes de aprobación</span>`:''}${!r.revisar&&!r.pendientes?'Sin alertas':''}</td><td><details><summary>Ver días</summary>${datos.dias.filter((d) => d.empleado_id===r.empleado_id && d.sucursal_id===r.sucursal_id).sort((a,b) => a.fecha.localeCompare(b.fecha)).map((d) => `<div class="card"><b>${fecha(d.fecha)}</b><p>Programadas: ${horas(d.minutos_programados)} · Fichadas: ${horas(d.minutos_fichados)} · Trabajadas: ${horas(d.minutos_trabajados)}</p><p>Normales: ${horas(d.minutos_ordinarios)} · Extras detectadas: ${horas(d.minutos_excedente)} · Aprobadas*: ${horas(d.minutos_extras_aprobados)}</p><p>Jornada: ${esc(d.estado_jornada)} · Extras: ${esc(d.estado_horas_extras)}</p><p>${esc(d.observacion)}</p></div>`).join('')}</details></td></tr>`).join('')}</tbody></table>${filas.length?'':'<p>No hay personal para los filtros seleccionados.</p>'}</div>`;
  }
@@ -49,11 +89,30 @@ async function vFichaya() {
    } catch(e) { estado.textContent=e.message; dibujar(); }
  });
  boton.onclick=cargar;
- mes.onchange=() => { datos=null; raiz.innerHTML=''; cargar(); };
+ guardarReglas.onclick=async () => {
+   const periodo=mes.value;
+   guardarReglas.disabled=true;
+   try {
+     const reglas={};
+     for(const k of camposReglas) {
+       const valor=$('#freg-'+k).value;
+       const minutos=Number(valor)*60;
+       if(valor==='' || !Number.isInteger(minutos) || minutos<0 || minutos>1440) throw new Error('Ingresá límites válidos entre 0 y 24 horas');
+       reglas[k]=minutos;
+     }
+     await api('/api/fichaya/reglas',{method:'PUT',body:{mes:periodo,reglas}});
+     if(!raiz.isConnected || mes.value!==periodo) return;
+     reglaEstado.textContent='Reglas guardadas para '+periodo;
+     await cargar();
+   } catch(e) { if(raiz.isConnected && mes.value===periodo) reglaEstado.textContent=e.message; }
+   finally { if(raiz.isConnected && mes.value===periodo) guardarReglas.disabled=false; }
+ };
+ mes.onchange=() => { datos=null; raiz.innerHTML=''; cargarReglas(); cargar(); };
  sede.onchange=dibujar; buscar.oninput=dibujar;
  const detener=() => { clearInterval(timer); window.removeEventListener('hashchange',detener); };
  window.addEventListener('hashchange',detener);
  try {
+   await cargarReglas();
    const cfg=await api('/api/fichaya/estado');
    if(!raiz.isConnected) return;
    if(!cfg.configurado) { estado.textContent='Conexión pendiente. Configurar en el servidor: '+cfg.faltantes.join(', '); boton.disabled=true; return; }

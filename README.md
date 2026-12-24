@@ -65,7 +65,9 @@ En local, copiar `.env.example` a `.env` y completarlo: el servidor lo carga al 
 
 El cliente inicia sesión con token temporal, lo renueva al vencer o ante un 401 y reutiliza consultas durante 60 segundos. La página consulta cada minuto mientras esté visible y activa. No es una conexión push ni una sincronización permanente en segundo plano. Ante errores conserva los últimos resultados visibles con un aviso de desactualización.
 
-Los cálculos online se toman de Fichaya: no se recalculan con la regla manual 8/4. El excedente no implica aprobación y los minutos aprobados incluyen estados liquidada y compensada; no representan por sí solos un importe pendiente de pago. La consulta online no cambia jornadas manuales, genera pagos ni modifica cierres. El contrato de horas no devuelve el tipo de puesto: asociar esos datos a tarifas y liquidar requerirá vincular el catálogo de empleados y acordar qué estados son pagables.
+El resumen por fichadas utiliza los tramos de la API 1.5.0: suma los intervalos completos sin sumar pausas entre tramos. Calcula las extras por día como el excedente del límite y luego suma el mes, sin compensar jornadas cortas. Los límites iniciales son 8 horas de lunes a viernes, 4 los sábados y 0 los domingos (todo extra); se editan y guardan por empresa y mes mediante `/api/fichaya/reglas`, en la tabla `config`. Los turnos nocturnos se asignan al día de ingreso. Los días con tramos faltantes, incompletos, superpuestos, salidas automáticas o estado revisar quedan pendientes y no suman extras. Se requieren tramos para calcular: no se sustituye su ausencia por los minutos del horario programado.
+
+Los estados de aprobación y los importes estimados sobre extras aprobadas en Fichaya se muestran aparte y conservan su criterio. El cálculo por fichadas no registra pagos ni modifica jornadas manuales o cierres.
 
 Verificación: `node --test test/fichaya.test.js` prueba autenticación, renovación, caché, alcance y sumas con respuestas simuladas. La verificación real requiere las credenciales y la empresa configuradas.
 
