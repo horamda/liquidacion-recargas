@@ -1,4 +1,27 @@
 /* global api, main, CFG, $, esc, fecha, money */
+function matrizHorasMensual(datos, sucursal = '', busqueda = '') {
+ const mes = datos.fecha_desde.slice(0, 7);
+ const [anio, numero] = mes.split('-').map(Number);
+ const nombres = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+ const columnas = Array.from({length:new Date(Date.UTC(anio,numero,0)).getUTCDate()}, (_,i) => {
+   const dia = i+1, semana = new Date(Date.UTC(anio,numero-1,dia)).getUTCDay();
+   return {fecha:`${mes}-${String(dia).padStart(2,'0')}`, nombre:nombres[semana], finSemana:semana===0 || semana===6};
+ });
+ const filas = new Map(), q = busqueda.trim().toLocaleLowerCase('es');
+ for (const d of datos.calculo.dias) {
+   if (!d.fecha.startsWith(mes+'-') || (sucursal && String(d.sucursal_id)!==String(sucursal))) continue;
+   if (!`${d.empleado} ${d.legajo ?? ''}`.toLocaleLowerCase('es').includes(q)) continue;
+   const key = String(d.empleado_id);
+   if (!filas.has(key)) filas.set(key,{empleado_id:d.empleado_id,empleado:d.empleado,legajo:d.legajo,celdas:{},total:0,pendiente:false});
+   const f = filas.get(key);
+   const c = f.celdas[d.fecha] || {minutos:0,conHoras:false,avisos:[]};
+   if (Number.isFinite(d.trabajados)) { c.minutos+=d.trabajados; c.conHoras=true; f.total+=d.trabajados; }
+   if (d.motivo || !Number.isFinite(d.trabajados)) { c.avisos.push(d.motivo || 'Horas no disponibles'); f.pendiente=true; }
+   f.celdas[d.fecha]=c;
+ }
+ return {mes,columnas,filas:[...filas.values()].sort((a,b)=>a.empleado.localeCompare(b.empleado,'es'))};
+}
+
 async function vFichaya() {
  let datos=null, secuencia=0, timer;
  const horas=(m) => { const minutos=Math.round(m); return `${Math.floor(minutos/60)}:${String(minutos%60).padStart(2,'0')}`; };
@@ -33,6 +56,21 @@ async function vFichaya() {
      llenarReglas(reglas); guardarReglas.disabled=false; reglaEstado.textContent='Reglas del mes '+periodo;
    } catch(e) { if(raiz.isConnected && actual===solicitudReglas) reglaEstado.textContent=e.message; }
  }
+ function tablaMensual() {
+   if(!datos.calculo) return '';
+   const matriz=matrizHorasMensual(datos,sede.value,buscar.value);
+   const celda=(c) => {
+     if(!c) return '<td class="c matriz-sin-datos" title="Sin registro para este día">—</td>';
+     const aviso=c.avisos.join(' · ');
+     return `<td class="c ${aviso?'matriz-revisar':''}" title="${esc(aviso || 'Horas trabajadas por tramos completos')}">${c.conHoras?horas(c.minutos):'—'}${aviso?'<span aria-label="Revisar"> *</span>':''}</td>`;
+   };
+   return `<div class="card"><h3>Horas trabajadas por día · ${esc(matriz.mes)}</h3>
+     <p class="muted">Horas:minutos. — = sin registro o sin horas disponibles; 0:00 = jornada registrada sin horas. * = revisar el detalle diario; el total suma las horas disponibles.</p>
+     ${matriz.filas.length?`<div class="scroll matriz-horas-scroll" role="region" aria-label="Horas trabajadas por empleado y día" tabindex="0"><table class="matriz-horas"><thead><tr><th scope="col" class="matriz-persona">Empleado / legajo</th>
+     ${matriz.columnas.map((c)=>`<th scope="col" class="c ${c.finSemana?'matriz-fin-semana':''}"><span>${fecha(c.fecha).slice(0,5)}</span><small>${c.nombre}</small></th>`).join('')}<th scope="col" class="c">Total mes</th></tr></thead>
+     <tbody>${matriz.filas.map((f)=>`<tr><th scope="row" class="matriz-persona">${esc(f.empleado)}<small>Legajo: ${esc(f.legajo ?? '—')}</small></th>${matriz.columnas.map((c)=>celda(f.celdas[c.fecha])).join('')}<td class="c"><b>${horas(f.total)}${f.pendiente?' *':''}</b></td></tr>`).join('')}</tbody>
+     </table></div>`:'<p>No hay empleados para los filtros seleccionados.</p>'}</div>`;
+ }
  function tablaCalculo() {
    if(!datos.calculo) return '';
    const q=buscar.value.trim().toLocaleLowerCase('es');
@@ -58,7 +96,7 @@ async function vFichaya() {
    const q=buscar.value.trim().toLocaleLowerCase('es');
    const filas=datos.resumen.filter((r) => (!sede.value || String(r.sucursal_id)===sede.value) && `${r.empleado} ${r.legajo || ''}`.toLocaleLowerCase('es').includes(q));
    const suma=(campo) => horas(filas.reduce((s,r) => s+r[campo],0));
-   raiz.innerHTML=tablaCalculo()+`<div class="card"><h3>Importes estimados de extras aprobadas en Fichaya</h3><p>Asigná a cada persona un tipo de puesto. La tarifa es el importe final de una hora extra.</p><p>Total con tarifa asignada: <strong>${money(filas.reduce((s,r) => s+Math.round((r.importe || 0)*100),0)/100)}</strong> · ${filas.filter((r) => r.minutos_a_liquidar>0 && r.importe===null).length} personas con horas sin valorizar.</p><div class="scroll"><table><thead><tr><th>Empleado</th><th>Sede</th><th>Horas a liquidar</th><th>Tarifa del mes</th><th>Importe estimado</th></tr></thead><tbody>${filas.map((r) => `<tr><td>${esc(r.empleado)}</td><td>${esc(r.sucursal)}</td><td>${horas(r.minutos_a_liquidar)}</td><td><select data-ftarifa="${r.empleado_id}"><option value="0">Sin tarifa</option>${datos.tarifas.map((t) => `<option value="${t.id}" ${r.tarifa_id===t.id?'selected':''}>${esc(t.tipo)} · ${money(t.importe)}/h</option>`).join('')}</select></td><td>${r.importe===null?'Sin valorizar':money(r.importe)}</td></tr>`).join('')}</tbody></table></div><p>${datos.tarifas.length?'':'Cargá primero las tarifas del mes en Configurar importes por puesto y mes.'}</p></div>`+
+   raiz.innerHTML=tablaMensual()+tablaCalculo()+`<div class="card"><h3>Importes estimados de extras aprobadas en Fichaya</h3><p>Asigná a cada persona un tipo de puesto. La tarifa es el importe final de una hora extra.</p><p>Total con tarifa asignada: <strong>${money(filas.reduce((s,r) => s+Math.round((r.importe || 0)*100),0)/100)}</strong> · ${filas.filter((r) => r.minutos_a_liquidar>0 && r.importe===null).length} personas con horas sin valorizar.</p><div class="scroll"><table><thead><tr><th>Empleado</th><th>Sede</th><th>Horas a liquidar</th><th>Tarifa del mes</th><th>Importe estimado</th></tr></thead><tbody>${filas.map((r) => `<tr><td>${esc(r.empleado)}</td><td>${esc(r.sucursal)}</td><td>${horas(r.minutos_a_liquidar)}</td><td><select data-ftarifa="${r.empleado_id}"><option value="0">Sin tarifa</option>${datos.tarifas.map((t) => `<option value="${t.id}" ${r.tarifa_id===t.id?'selected':''}>${esc(t.tipo)} · ${money(t.importe)}/h</option>`).join('')}</select></td><td>${r.importe===null?'Sin valorizar':money(r.importe)}</td></tr>`).join('')}</tbody></table></div><p>${datos.tarifas.length?'':'Cargá primero las tarifas del mes en Configurar importes por puesto y mes.'}</p></div>`+
    `<div class="card kpis"><div><span>Personas</span><b class="big">${new Set(filas.map((r) => r.empleado_id)).size}</b></div><div><span>Normales</span><b class="big">${suma('minutos_ordinarios')}</b></div><div><span>Extras detectadas</span><b class="big">${suma('minutos_excedente')}</b></div><div><span>Extras aprobadas*</span><b class="big">${suma('minutos_extras_aprobados')}</b></div></div>
    <div class="card scroll"><table><thead><tr><th>Legajo</th><th>Empleado</th><th>Sede</th><th>Trabajadas</th><th>Normales</th><th>Extras detectadas</th><th>Extras aprobadas*</th><th>Estado</th><th>Detalle diario</th></tr></thead><tbody>${filas.map((r) => `<tr><td>${esc(r.legajo)}</td><td>${esc(r.empleado)}</td><td>${esc(r.sucursal)}</td><td>${horas(r.minutos_trabajados)}</td><td>${horas(r.minutos_ordinarios)}</td><td>${horas(r.minutos_excedente)}</td><td>${horas(r.minutos_extras_aprobados)}</td><td>${r.revisar?`<span class="chip err">${r.revisar} a revisar</span>`:''}${r.pendientes?`<span class="chip pend">${r.pendientes} pendientes de aprobación</span>`:''}${!r.revisar&&!r.pendientes?'Sin alertas':''}</td><td><details><summary>Ver días</summary>${datos.dias.filter((d) => d.empleado_id===r.empleado_id && d.sucursal_id===r.sucursal_id).sort((a,b) => a.fecha.localeCompare(b.fecha)).map((d) => `<div class="card"><b>${fecha(d.fecha)}</b><p>Programadas: ${horas(d.minutos_programados)} · Fichadas: ${horas(d.minutos_fichados)} · Trabajadas: ${horas(d.minutos_trabajados)}</p><p>Normales: ${horas(d.minutos_ordinarios)} · Extras detectadas: ${horas(d.minutos_excedente)} · Aprobadas*: ${horas(d.minutos_extras_aprobados)}</p><p>Jornada: ${esc(d.estado_jornada)} · Extras: ${esc(d.estado_horas_extras)}</p><p>${esc(d.observacion)}</p></div>`).join('')}</details></td></tr>`).join('')}</tbody></table>${filas.length?'':'<p>No hay personal para los filtros seleccionados.</p>'}</div>`;
  }

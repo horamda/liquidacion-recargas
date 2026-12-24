@@ -41,6 +41,15 @@ tr.anulado td{color:#999;text-decoration:line-through}
 #toast div.err{background:#b42318}
 details summary{cursor:pointer;color:#1f3b57}
 .scroll{max-height:65vh;overflow:auto;border:1px solid #e3e8ee;border-radius:6px}
+.matriz-horas{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+.matriz-horas th,.matriz-horas td{min-width:88px;white-space:nowrap;padding:10px 12px;border-right:1px solid #e3e8ee}
+.matriz-horas small{display:block;font-weight:400;margin-top:4px}
+.matriz-horas thead th{z-index:2}
+.matriz-horas .matriz-persona{position:sticky;left:0;min-width:210px;max-width:260px;white-space:normal;background:#fff;z-index:1;top:auto}
+.matriz-horas thead .matriz-persona{top:0;z-index:3;background:#eef2f6}
+.matriz-horas .matriz-fin-semana{background:#e2eaf4}
+.matriz-horas .matriz-revisar{background:#fff4d6;color:#7a5600}
+.matriz-horas .matriz-sin-datos{color:#718096}
 
 /* Liquidación e informes */
 .liquidacion-cabecera{margin:6px 0 22px}
