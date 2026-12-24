@@ -19,6 +19,12 @@ function matrizHorasMensual(datos, sucursal = '', busqueda = '') {
    if (d.motivo || !Number.isFinite(d.trabajados)) { c.avisos.push(d.motivo || 'Horas no disponibles'); f.pendiente=true; }
    f.celdas[d.fecha]=c;
  }
+ for (const f of filas.values()) for (const [fechaDia, c] of Object.entries(f.celdas)) {
+   const semana = new Date(fechaDia+'T00:00:00Z').getUTCDay();
+   const limite = datos.calculo.reglas?.[semana===0?'domingo':semana===6?'sabado':'semana'];
+   c.limite = Number.isFinite(limite) ? limite : null;
+   c.diferencia = c.conHoras && !c.avisos.length && c.limite!==null ? c.minutos-c.limite : null;
+ }
  return {mes,columnas,filas:[...filas.values()].sort((a,b)=>a.empleado.localeCompare(b.empleado,'es'))};
 }
 
@@ -62,10 +68,13 @@ async function vFichaya() {
    const celda=(c) => {
      if(!c) return '<td class="c matriz-sin-datos" title="Sin registro para este día">—</td>';
      const aviso=c.avisos.join(' · ');
-     return `<td class="c ${aviso?'matriz-revisar':''}" title="${esc(aviso || 'Horas trabajadas por tramos completos')}">${c.conHoras?horas(c.minutos):'—'}${aviso?'<span aria-label="Revisar"> *</span>':''}</td>`;
+     const diferencia=c.diferencia===null?'Pendiente':`${c.diferencia>0?'+':c.diferencia<0?'−':''}${horas(Math.abs(c.diferencia))}`;
+     const color=c.diferencia===null?'':c.diferencia>0?'matriz-diferencia-positiva':c.diferencia<0?'matriz-diferencia-negativa':'';
+     return `<td class="c ${aviso?'matriz-revisar':''}" title="${esc(aviso || 'Horas trabajadas por tramos completos')}">${c.conHoras?horas(c.minutos):'—'}${aviso?'<span aria-label="Revisar"> *</span>':''}<small class="${color}" title="${c.limite===null?'Límite sin definir':'Trabajadas menos '+horas(c.limite)}">Dif.: ${diferencia}</small></td>`;
    };
    return `<div class="card"><h3>Horas trabajadas por día · ${esc(matriz.mes)}</h3>
      <p class="muted">Horas:minutos. — = sin registro o sin horas disponibles; 0:00 = jornada registrada sin horas. * = revisar el detalle diario; el total suma las horas disponibles.</p>
+     <p class="muted">Dif. = horas trabajadas menos el límite configurado del día (por defecto: lunes a viernes 8:00, sábado 4:00 y domingo 0:00). Las diferencias negativas se muestran, pero no descuentan horas extras de otros días.</p>
      ${matriz.filas.length?`<div class="scroll matriz-horas-scroll" role="region" aria-label="Horas trabajadas por empleado y día" tabindex="0"><table class="matriz-horas"><thead><tr><th scope="col" class="matriz-persona">Empleado / legajo</th>
      ${matriz.columnas.map((c)=>`<th scope="col" class="c ${c.finSemana?'matriz-fin-semana':''}"><span>${fecha(c.fecha).slice(0,5)}</span><small>${c.nombre}</small></th>`).join('')}<th scope="col" class="c">Total mes</th></tr></thead>
      <tbody>${matriz.filas.map((f)=>`<tr><th scope="row" class="matriz-persona">${esc(f.empleado)}<small>Legajo: ${esc(f.legajo ?? '—')}</small></th>${matriz.columnas.map((c)=>celda(f.celdas[c.fecha])).join('')}<td class="c"><b>${horas(f.total)}${f.pendiente?' *':''}</b></td></tr>`).join('')}</tbody>

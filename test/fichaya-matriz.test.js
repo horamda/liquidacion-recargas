@@ -7,6 +7,29 @@ vm.runInContext(fs.readFileSync(require.resolve('../public/fichaya.js'),'utf8'),
 const matriz = contexto.matrizHorasMensual;
 const dia = {empleado_id:1,empleado:'Ana',legajo:10,sucursal_id:1,fecha:'2026-12-01',trabajados:540,motivo:''};
 
+test('diferencia diaria resta una sola vez el límite, muestra negativos y respeta las reglas del mes',()=>{
+  const datos={fecha_desde:'2026-12-01',calculo:{reglas:{semana:480,sabado:240,domingo:0},dias:[
+    dia,
+    {...dia,fecha:'2026-12-02',trabajados:420},
+    {...dia,fecha:'2026-12-03',trabajados:480},
+    {...dia,fecha:'2026-12-05',trabajados:300},
+    {...dia,fecha:'2026-12-06',trabajados:300},
+    {...dia,fecha:'2026-12-07',trabajados:300},
+    {...dia,fecha:'2026-12-07',sucursal_id:2,trabajados:240},
+    {...dia,fecha:'2026-12-08',motivo:'Tramo incompleto'},
+  ]}};
+  const c=matriz(datos).filas[0].celdas;
+  assert.equal(c['2026-12-01'].diferencia,60);
+  assert.equal(c['2026-12-02'].diferencia,-60);
+  assert.equal(c['2026-12-03'].diferencia,0);
+  assert.equal(c['2026-12-05'].diferencia,60);
+  assert.equal(c['2026-12-06'].diferencia,300);
+  assert.equal(c['2026-12-07'].diferencia,60);
+  assert.equal(c['2026-12-08'].diferencia,null);
+  datos.calculo.reglas.semana=420;
+  assert.equal(matriz(datos).filas[0].celdas['2026-12-01'].diferencia,120);
+});
+
 test('matriz mensual incluye todos los días, sus nombres y una fila por persona entre sedes',()=>{
   const datos={fecha_desde:'2026-12-01',calculo:{dias:[dia,{...dia,sucursal_id:2,fecha:'2026-12-02',trabajados:300}]}};
   const m=matriz(datos);

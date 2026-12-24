@@ -50,6 +50,8 @@ details summary{cursor:pointer;color:#1f3b57}
 .matriz-horas .matriz-fin-semana{background:#e2eaf4}
 .matriz-horas .matriz-revisar{background:#fff4d6;color:#7a5600}
 .matriz-horas .matriz-sin-datos{color:#718096}
+.matriz-horas .matriz-diferencia-positiva{color:#16632a;font-weight:600}
+.matriz-horas .matriz-diferencia-negativa{color:#a3261b;font-weight:600}
 
 /* Liquidación e informes */
 .liquidacion-cabecera{margin:6px 0 22px}
