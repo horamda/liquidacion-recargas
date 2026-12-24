@@ -28,6 +28,36 @@ const payload=(data=[fila]) => ({...rango,data,count:data.length,calculado_at:'2
 const cfg=() => ({base:'https://fichaya.example',username:'tecnico',password:'secreto',empresa:1,faltantes:[]});
 const respuesta=(data,status=200) => ({ok:status>=200&&status<300,status,json:async()=>data});
 
+test('calendario recorre páginas, mantiene ámbitos y renueva token ante 401',async()=>{
+ const registros=[{id:1,fecha:'2026-12-24',motivo:null,empresa_id:0,sucursal_id:0,sector_id:0},{id:2,fecha:'2026-12-24',motivo:'Cierre',empresa_id:1,sucursal_id:2,sector_id:3}];
+ let intentos=0,logins=0;
+ const cliente=crearCliente(async(url)=>{
+   if(String(url).endsWith('/auth/token')) {logins++;return respuesta({access_token:'t',expires_in:3600});}
+   const u=new URL(url),page=Number(u.searchParams.get('page'));
+   assert.equal(u.pathname,'/api/v1/external/dias-no-laborables');
+   assert.equal(u.searchParams.get('empresa_id'),'1');
+   assert.equal(u.searchParams.get('fecha_hasta'),'2026-12-31');
+   if(intentos++===0) return respuesta({},401);
+   return respuesta({data:[registros[page-1]],pagination:{page,per_page:1,total:2,pages:2}});
+ },cfg);
+ assert.deepEqual(await cliente.consultarCalendario('2026-12'),registros);
+ assert.equal(logins,2);
+});
+
+test('calendario rechaza páginas incompletas, fechas ajenas y registros de otra empresa',async()=>{
+ const fila={id:1,fecha:'2026-12-25',motivo:'Navidad',empresa_id:1,sucursal_id:0,sector_id:0};
+ for(const contenido of [
+   {data:[fila],pagination:{page:1,total:2,pages:1}},
+   {data:[{...fila,empresa_id:2}],pagination:{page:1,total:1,pages:1}},
+   {data:[{...fila,fecha:'2027-01-01'}],pagination:{page:1,total:1,pages:1}},
+ ]) {
+   const c=crearCliente(async(url)=>String(url).endsWith('/auth/token')?respuesta({access_token:'t',expires_in:3600}):respuesta(contenido),cfg);
+   await assert.rejects(c.consultarCalendario('2026-12'),/Calendario/);
+ }
+ const vacio=crearCliente(async(url)=>String(url).endsWith('/auth/token')?respuesta({access_token:'t',expires_in:3600}):respuesta({data:[],pagination:{page:1,total:0,pages:0}}),cfg);
+ assert.deepEqual(await vacio.consultarCalendario('2026-12'),[]);
+});
+
 test('conserva tramos de Fichaya para calcular horas con las reglas locales', () => {
  const tramos=[{ingreso:'2026-12-01T07:00:00',egreso:'2026-12-01T17:00:00',completo:true,automatico:false,minutos:600,horas:10}];
  const datos=resumir(payload([{...fila,tramos,horas_totales:10,cantidad_tramos:1}]),1,rango);

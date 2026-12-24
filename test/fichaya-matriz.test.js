@@ -7,6 +7,37 @@ vm.runInContext(fs.readFileSync(require.resolve('../public/fichaya.js'),'utf8'),
 const matriz = contexto.matrizHorasMensual;
 const dia = {empleado_id:1,empleado:'Ana',legajo:10,sucursal_id:1,fecha:'2026-12-01',trabajados:540,motivo:''};
 
+test('marca todos los días anteriores al alta, incluso sin fichadas, sin sumarlos',()=>{
+ const m=matriz({fecha_desde:'2026-12-01',calculo:{reglas:{semana:480,sabado:240,domingo:0},dias:[
+   {...dia,fecha:'2026-12-14',fecha_inicio:'2026-12-15',fuera_periodo:true},
+   {...dia,fecha:'2026-12-15',fecha_inicio:'2026-12-15'},
+ ]}});
+ assert.equal(m.filas[0].celdas['2026-12-01'].fueraPeriodo,true);
+ assert.equal(m.filas[0].celdas['2026-12-14'].diferencia,null);
+ assert.equal(m.filas[0].celdas['2026-12-15'].diferencia,60);
+ assert.equal(m.filas[0].total,540);
+ assert.equal(m.filas[0].pendiente,false);
+});
+
+test('domingos y fechas no laborables no muestran diferencia negativa',()=>{
+  const datos={fecha_desde:'2026-12-01',calculo:{reglas:{semana:480,sabado:360,domingo:480,no_laborables:['2026-12-07','2026-12-25','2026-12-31']},dias:[
+    {...dia,fecha:'2026-12-06',trabajados:0},
+    {...dia,fecha:'2026-12-07',trabajados:0},
+    {...dia,fecha:'2026-12-25',trabajados:180},
+    {...dia,fecha:'2026-12-31',trabajados:0},
+    {...dia,fecha:'2026-12-05',trabajados:420},
+  ]}};
+  const m=matriz(datos),c=m.filas[0].celdas;
+  assert.equal(c['2026-12-06'].diferencia,0);
+  assert.equal(c['2026-12-07'].diferencia,0);
+  assert.equal(c['2026-12-25'].diferencia,180);
+  assert.equal(c['2026-12-31'].diferencia,0);
+  assert.equal(c['2026-12-05'].diferencia,60);
+  assert.equal(m.columnas[6].noLaborable,true);
+  assert.equal(m.columnas[5].noLaborable,true);
+  assert.equal(m.columnas[4].noLaborable,false);
+});
+
 test('diferencia diaria resta una sola vez el límite, muestra negativos y respeta las reglas del mes',()=>{
   const datos={fecha_desde:'2026-12-01',calculo:{reglas:{semana:480,sabado:240,domingo:0},dias:[
     dia,

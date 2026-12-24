@@ -1,6 +1,7 @@
 const { mesValido } = require('./horas-extras');
 const { pool } = require('./db');
-const { REGLAS_DEFAULT, validarReglas, calcularMes } = require('./fichaya-jornadas');
+const altas = require('./fichaya-altas');
+const { REGLAS_DEFAULT, validarReglas, calcularMes, validarCalendario } = require('./fichaya-jornadas');
 
 // Mismo alcance que GET /api/v1/external/horas-extras de Fichaya (nombres normalizados).
 const SECTORES = ['operaciones','almacen','logistica'];
@@ -8,7 +9,7 @@ const SECTORES = ['operaciones','almacen','logistica'];
 function calcularImportes(datos, tarifas, asignaciones) {
  const resumen = datos.resumen.map((r) => {
    const tarifa = tarifas.find((t) => t.id === asignaciones.find((a) => a.empleado_id === r.empleado_id)?.tarifa_id);
-   const minutos = datos.dias.filter((d) => d.empleado_id === r.empleado_id && d.sucursal_id === r.sucursal_id && d.estado_horas_extras === 'aprobada' && d.estado_jornada !== 'revisar').reduce((s,d) => s+d.minutos_extras_aprobados,0);
+   const minutos = datos.dias.filter((d) => !d.fuera_periodo && d.empleado_id === r.empleado_id && d.sucursal_id === r.sucursal_id && d.estado_horas_extras === 'aprobada' && d.estado_jornada !== 'revisar').reduce((s,d) => s+d.minutos_extras_aprobados,0);
    return {...r, minutos_a_liquidar:minutos, tarifa_id:tarifa?.id || null, valor_hora:tarifa?.importe ?? null, importe:tarifa ? Math.round(minutos*Number(tarifa.importe)/60*100)/100 : null};
  });
  return {...datos, resumen, tarifas};
@@ -48,6 +49,8 @@ function resumir(payload, empresa, rango) {
    // Solo conservamos los campos necesarios para la consulta de horas.
    const dia = { empleado_id:r.empleado_id, sucursal_id:r.sucursal_id, sucursal:r.sucursal_nombre, legajo:r.legajo, empleado:[r.apellido,r.nombre].filter(Boolean).join(', '), fecha:r.fecha, estado_jornada:r.estado_jornada, estado_horas_extras:r.estado_horas_extras, observacion:r.observacion || '' };
    dia.tramos = r.tramos;
+   dia.empresa_id = r.empresa_id;
+   dia.sector_id = r.sector_id;
    dia.ingreso = r.ingreso;
    dia.egreso = r.egreso;
    dia.horas_totales = r.horas_totales;
@@ -105,10 +108,45 @@ function crearCliente(fetchImpl = fetch, leerConfig = configuracion) {
    })().finally(() => pendientes.delete(key));
    pendientes.set(key,tarea); return tarea;
  }
- return {consultar};
+ async function consultarCalendario(mes) {
+   const rango=rangoMes(mes), cfg=leerConfig();
+   if(cfg.faltantes.length) throw new Error('Falta configurar '+cfg.faltantes.join(', '));
+   const registros=[];
+   let paginas=1, total=null;
+   for(let pagina=1;pagina<=paginas;pagina++) {
+     const url=new URL(cfg.base+'/api/v1/external/dias-no-laborables');
+     Object.entries({...rango,empresa_id:cfg.empresa,page:pagina,per_page:500}).forEach(([k,v])=>url.searchParams.set(k,v));
+     let res;
+     for(let intento=0;intento<2;intento++) {
+       res=await solicitud(url,{headers:{Authorization:'Bearer '+await login(cfg)}});
+       if(res.status!==401) break;
+       token=''; vence=0;
+     }
+     if(!res.ok) throw new Error(`No se pudo consultar el calendario de Fichaya (HTTP ${res.status})`);
+     const p=await res.json(), pag=p.pagination;
+     if(!Array.isArray(p.data) || !pag || pag.page!==pagina || !Number.isInteger(pag.total) || pag.total<0 || pag.total>10000 || !Number.isInteger(pag.pages) || pag.pages<0 || pag.pages>100 || (total!==null && total!==pag.total) || (pagina>1 && pag.pages!==paginas) || (pag.total>0 && !p.data.length)) throw new Error('Calendario incompleto de Fichaya');
+     total=pag.total; paginas=pag.pages; registros.push(...p.data);
+   }
+   if(registros.length!==total) throw new Error('Calendario incompleto de Fichaya');
+   return validarCalendario(registros,mes,cfg.empresa);
+ }
+ return {consultar,consultarCalendario};
 }
 function registrar(app,h) {
  const cliente=crearCliente();
+ app.get('/api/fichaya/altas',h(async(req,res)=>{
+   const datos=await cliente.consultar(mesValido(req.query.mes));
+   const guardadas=await altas.leerAltas(configuracion().empresa);
+   res.set('Cache-Control','no-store').json({inicio_general:altas.INICIO,empleados:altas.catalogo(datos).map((e)=>({...e,fecha_inicio:guardadas.find((a)=>a.empleado_id===e.empleado_id)?.fecha_inicio || ''}))});
+ }));
+ app.post('/api/fichaya/altas/preview',h(async(req,res)=>{
+   const datos=await cliente.consultar(mesValido(req.body?.mes));
+   res.json({items:altas.prepararImportacion(req.body?.csv,altas.catalogo(datos))});
+ }));
+ app.put('/api/fichaya/altas',h(async(req,res)=>{
+   const datos=await cliente.consultar(mesValido(req.body?.mes));
+   res.json(await altas.guardarAltas(configuracion().empresa,req.body?.items,altas.catalogo(datos)));
+ }));
  const claveReglas = (mes) => {
    const cfg = configuracion();
    if (!Number.isSafeInteger(cfg.empresa) || cfg.empresa <= 0) throw new Error('Falta configurar FICHAYA_EMPRESA_ID');
@@ -116,13 +154,17 @@ function registrar(app,h) {
  };
  const leerReglas = async (mes) => {
    const { rows } = await pool.query('SELECT valor FROM config WHERE clave=$1', [claveReglas(mes)]);
-   return rows.length ? validarReglas(JSON.parse(rows[0].valor)) : { ...REGLAS_DEFAULT };
+   return validarReglas(rows.length ? JSON.parse(rows[0].valor) : { ...REGLAS_DEFAULT }, mes);
  };
  app.get('/api/fichaya/reglas', h(async (req,res) => {
    res.set('Cache-Control','no-store').json(await leerReglas(req.query.mes));
  }));
+ app.get('/api/fichaya/calendario', h(async (req,res) => {
+   res.set('Cache-Control','no-store').json({registros:await cliente.consultarCalendario(mesValido(req.query.mes))});
+ }));
  app.put('/api/fichaya/reglas', h(async (req,res) => {
-   const clave = claveReglas(req.body?.mes), reglas = validarReglas(req.body?.reglas);
+   const clave = claveReglas(req.body?.mes), reglas = validarReglas(req.body?.reglas, req.body?.mes);
+   validarCalendario(reglas.calendario_fichaya,req.body.mes,configuracion().empresa);
    await pool.query('INSERT INTO config(clave,valor) VALUES ($1,$2) ON CONFLICT(clave) DO UPDATE SET valor=EXCLUDED.valor', [clave, JSON.stringify(reglas)]);
    res.json(reglas);
  }));
@@ -131,7 +173,7 @@ function registrar(app,h) {
  }));
  app.get('/api/fichaya/horas',h(async (req,res) => {
    const mes=mesValido(req.query.mes), cfg=configuracion();
-   const datos=await cliente.consultar(mes);
+   const datos=altas.aplicarAltas(await cliente.consultar(mes),await altas.leerAltas(cfg.empresa));
    const [tarifas,asignaciones]=await Promise.all([
      pool.query('SELECT * FROM extras_tarifas WHERE mes=$1 ORDER BY tipo',[mes]),
      pool.query('SELECT empleado_id::float8 AS empleado_id,tarifa_id FROM extras_fichaya_tarifas WHERE empresa_id=$1 AND mes=$2',[cfg.empresa,mes])

@@ -52,6 +52,16 @@ details summary{cursor:pointer;color:#1f3b57}
 .matriz-horas .matriz-sin-datos{color:#718096}
 .matriz-horas .matriz-diferencia-positiva{color:#16632a;font-weight:600}
 .matriz-horas .matriz-diferencia-negativa{color:#a3261b;font-weight:600}
+.calendario-mes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:16px 0;max-width:850px}
+.calendario-cabecera{text-align:center;color:#52677d;font-size:12px}
+#fcal-limite-label[hidden]{display:none}
+.calendario-dia{min-height:82px;text-align:left;padding:8px!important;overflow-wrap:anywhere;border-color:#dce4ed!important}
+.calendario-dia small{display:block;font-size:11px;margin-top:4px}
+.calendario-dia.calendario-no-laborable{background:#e7eef8}
+.calendario-dia.calendario-especial{background:#fff4d6}
+.calendario-dia.calendario-fichaya{background:#e3f3e8}
+.calendario-dia[aria-pressed="true"]{outline:2px solid #1f3b57;outline-offset:1px}
+@media(max-width:640px){.calendario-mes{gap:3px}.calendario-dia{padding:4px!important;min-height:75px;font-size:12px}.calendario-dia small{font-size:10px}}
 
 /* Liquidación e informes */
 .liquidacion-cabecera{margin:6px 0 22px}
