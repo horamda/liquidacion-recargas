@@ -358,9 +358,9 @@ async function vRecargasAnuales() {
       resultado.innerHTML = `<h3>Recargas desde DIC26 hasta DIC${String(inf.anio).slice(-2)}</h3>
         <p><strong>Sucursal: ${inf.sucursal_id == null ? 'Todas las sucursales' : esc(sucNombre(inf.sucursal_id))}</strong></p>
         <p class="muted">Cantidad de recargas por fecha de realización: chofer y ayudante, pagadas y pendientes, de la sucursal seleccionada. Solo personal logístico (choferes y ayudantes), con cero cuando no tiene recargas para este filtro. El informe comienza el 01/12/2026. No incluye registros eliminados ni personas sin vincular a un empleado.</p>
-        ${inf.filas.length ? `<div class="scroll"><table class="recargas-anuales"><thead><tr><th scope="col">Legajo</th><th scope="col">Empleado</th>${inf.periodos.map((p) => `<th scope="col" class="c">${MESES[p.mes - 1].slice(0, 3).toUpperCase()}${String(p.anio).slice(-2)}</th>`).join('')}<th scope="col" class="c">Total acumulado</th></tr></thead>
-        <tbody>${inf.filas.map((f) => `<tr><td>${esc(f.legajo ?? '')}</td><th scope="row">${esc(f.nombre)}</th>${f.meses.map((n) => `<td class="c">${n}</td>`).join('')}<td class="c"><b>${f.total}</b></td></tr>`).join('')}</tbody>
-        <tfoot><tr class="total"><th scope="row" colspan="2">TOTAL</th>${inf.totales.meses.map((n) => `<td class="c">${n}</td>`).join('')}<td class="c">${inf.totales.total}</td></tr></tfoot></table></div>` : '<p>No hay empleados logísticos registrados.</p>'}`;
+        ${inf.filas.length ? `<div class="scroll"><table class="recargas-anuales"><thead><tr><th scope="col">Legajo</th><th scope="col">Empleado</th><th scope="col">Puesto</th>${inf.periodos.map((p) => `<th scope="col" class="c">${MESES[p.mes - 1].slice(0, 3).toUpperCase()}${String(p.anio).slice(-2)}</th>`).join('')}<th scope="col" class="c">Total acumulado</th></tr></thead>
+        <tbody>${inf.filas.map((f) => `<tr><td>${esc(f.legajo ?? '')}</td><th scope="row">${esc(f.nombre)}</th><td>${esc(puestoTexto(f.puesto))}</td>${f.meses.map((n) => `<td class="c">${n}</td>`).join('')}<td class="c"><b>${f.total}</b></td></tr>`).join('')}</tbody>
+        <tfoot><tr class="total"><th scope="row" colspan="3">TOTAL</th>${inf.totales.meses.map((n) => `<td class="c">${n}</td>`).join('')}<td class="c">${inf.totales.total}</td></tr></tfoot></table></div>` : '<p>No hay empleados logísticos registrados.</p>'}`;
     } catch (e) {
       if (actual !== solicitud || e.vistaDescartada) return;
       resultado.textContent = e.message;

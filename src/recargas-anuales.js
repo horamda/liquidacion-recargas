@@ -7,7 +7,7 @@ async function informeAnual(anio, validas = 'AMBOS', sucursalId = null, client =
   const sucursal = sucursalId == null || sucursalId === '' ? null : Number(sucursalId);
   if (sucursal !== null && (!Number.isSafeInteger(sucursal) || sucursal <= 0)) throw new Error('Sucursal inválida');
   const { rows } = await client.query(
-    `SELECT e.id AS empleado_id, e.legajo, e.nombre, c.mes, c.anio, c.cantidad
+    `SELECT e.id AS empleado_id, e.legajo, e.nombre, UPPER(TRIM(e.puesto)) AS puesto, c.mes, c.anio, c.cantidad
      FROM empleados e
      LEFT JOIN (
        SELECT p.empleado_id, EXTRACT(YEAR FROM r.fecha)::int AS anio, EXTRACT(MONTH FROM r.fecha)::int AS mes, COUNT(*)::int AS cantidad
@@ -18,7 +18,8 @@ async function informeAnual(anio, validas = 'AMBOS', sucursalId = null, client =
        GROUP BY p.empleado_id, EXTRACT(YEAR FROM r.fecha), EXTRACT(MONTH FROM r.fecha)
      ) c ON c.empleado_id = e.id
      WHERE UPPER(TRIM(e.puesto)) IN ('CHOFER', 'AYUDANTE')
-     ORDER BY e.legajo NULLS LAST, e.nombre, e.id, c.mes`,
+     ORDER BY CASE UPPER(TRIM(e.puesto)) WHEN 'CHOFER' THEN 0 ELSE 1 END,
+              e.legajo NULLS LAST, e.nombre, e.id, c.mes`,
     ['2026-12-01', `${anio + 1}-01-01`, validas, sucursal],
   );
   const empleados = new Map();
@@ -29,7 +30,7 @@ async function informeAnual(anio, validas = 'AMBOS', sucursalId = null, client =
   const meses = Array(periodos.length).fill(0);
   for (const r of rows) {
     if (!empleados.has(r.empleado_id)) empleados.set(r.empleado_id, {
-      empleado_id: r.empleado_id, legajo: r.legajo, nombre: r.nombre, meses: Array(periodos.length).fill(0), total: 0,
+      empleado_id: r.empleado_id, legajo: r.legajo, nombre: r.nombre, puesto: r.puesto, meses: Array(periodos.length).fill(0), total: 0,
     });
     if (r.mes == null) continue;
     const f = empleados.get(r.empleado_id);
