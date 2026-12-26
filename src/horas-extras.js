@@ -62,7 +62,7 @@ async function informe(mes, c = pool) {
  const { rows } = await c.query(`SELECT j.*, e.nombre AS empleado, e.puesto, e.sector, e.extras_autorizado, s.nombre AS sucursal, t.tipo, t.importe AS valor_hora
  FROM extras_jornadas j JOIN empleados e ON e.id=j.empleado_id JOIN sucursales s ON s.id=j.sucursal_id
  JOIN extras_tarifas t ON t.id=j.tarifa_id WHERE to_char(j.fecha,'YYYY-MM')=$1 ORDER BY j.fecha,e.nombre`, [mes]);
- const jornadas = rows.map((j) => { const calc = calcularJornada(j.fecha,j.tramos); const politica = elegibilidad.evaluar(j,{tipo:j.tipo}); return { ...j, ...calc, ...politica, importe: politica.tarifa_compatible ? Math.round(calc.extras*j.valor_hora/60*100)/100 : 0 }; });
+ const jornadas = rows.filter(j=>elegibilidad.evaluar(j).habilitado_pago).map((j) => { const calc = calcularJornada(j.fecha,j.tramos); const politica = elegibilidad.evaluar(j,{tipo:j.tipo}); return { ...j, ...calc, ...politica, importe: politica.tarifa_compatible ? Math.round(calc.extras*j.valor_hora/60*100)/100 : 0 }; });
  const grupos = new Map();
  for (const j of jornadas) {
    const key = `${j.empleado_id}|${j.sucursal_id}`;

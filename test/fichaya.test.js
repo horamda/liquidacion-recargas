@@ -3,23 +3,16 @@ const assert=require('node:assert/strict');
 const {crearCliente,resumir,rangoMes}=require('../src/fichaya');
 const {calcularImportes}=require('../src/fichaya');
 
-test('importes: solo aprobadas sin revisar, tarifa mensual y ausencia explícita de valor',()=>{
+test('importes usan reglas locales aunque Fichaya no apruebe o marque revisar',()=>{
  const resumen=[{empleado_id:1,sucursal_id:10},{empleado_id:2,sucursal_id:10}].map(r=>({...r,puesto:'ANALISTA DE LOGISTICA'}));
- const dia={empleado_id:1,sucursal_id:10,estado_jornada:'ok',minutos_extras_aprobados:90};
- const datos={resumen,dias:[
-   {...dia,estado_horas_extras:'aprobada'},
-   {...dia,estado_horas_extras:'liquidada'},
-   {...dia,estado_horas_extras:'compensada'},
-   {...dia,estado_horas_extras:'pendiente'},
-   {...dia,estado_horas_extras:'aprobada',estado_jornada:'revisar'},
-   {...dia,empleado_id:2,estado_horas_extras:'aprobada'}
- ]};
+ const dia={fecha:'2026-12-01',empleado_id:1,sucursal_id:10,estado_jornada:'revisar',estado_horas_extras:'pendiente',minutos_extras_aprobados:0,tramos:[{ingreso:'2026-12-01T08:00:00',egreso:'2026-12-01T17:06:00',completo:true,automatico:true}]};
+ const datos={resumen,dias:[dia,{...dia,empleado_id:2}]};
  const p=calcularImportes(datos,[{id:5,importe:1000,tipo:'ANALISTA DE LOGISTICA'}],[{empleado_id:1,tarifa_id:5}]);
- assert.equal(p.resumen[0].minutos_a_liquidar,90);
- assert.equal(p.resumen[0].importe,1500);
- assert.equal(p.resumen[1].minutos_a_liquidar,90);
+ assert.equal(p.resumen[0].minutos_a_liquidar,66);
+ assert.equal(p.resumen[0].importe,1100);
+ assert.equal(p.resumen[1].minutos_a_liquidar,66);
  assert.equal(p.resumen[1].importe,null);
- assert.equal(calcularImportes(datos,[],[{empleado_id:1,tarifa_id:5}]).resumen[0].importe,null);
+ assert.ok(p.calculo.dias[0].motivo);
  assert.equal(datos.resumen[0].importe,undefined);
 });
 const rango=rangoMes('2026-12');

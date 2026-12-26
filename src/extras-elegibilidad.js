@@ -30,4 +30,10 @@ function vincular(datos, empleados) {
    return {...r, puesto:empleado?.puesto || null, extras_autorizado:empleado?.extras_autorizado === true};
  })};
 }
-module.exports = {PUESTOS, categoria, evaluar, vincular};
+function filtrarHabilitados(datos) {
+ const claves=new Set(datos.resumen.filter(r=>evaluar(r).habilitado_pago).map(r=>`${r.empleado_id}|${r.sucursal_id}`));
+ const incluir=r=>claves.has(`${r.empleado_id}|${r.sucursal_id}`);
+ return {...datos,resumen:datos.resumen.filter(incluir),dias:datos.dias.filter(incluir),
+   ...(datos.calculo?{calculo:{...datos.calculo,dias:datos.calculo.dias.filter(incluir),resumen:datos.calculo.resumen.filter(incluir)}}:{})};
+}
+module.exports = {PUESTOS, categoria, evaluar, vincular, filtrarHabilitados};

@@ -59,13 +59,18 @@ function reglaDelDia(dia, reglas) {
   return {limite:base,no_laborable:false,excepcion_motivo:''};
 }
 
-function calcularDia(dia, reglas) {
+function calcularDia(dia, reglas, hoy = new Intl.DateTimeFormat('sv-SE', {timeZone:'America/Argentina/Buenos_Aires'}).format(new Date())) {
   const resultado = { ...dia, trabajados: null, normales: null, extras: null, limite: null, motivo: '' };
   const fecha = new Date(dia.fecha + 'T00:00:00Z');
   if (!Number.isFinite(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== dia.fecha) throw new Error('Fecha de jornada inválida');
   if(dia.fuera_periodo) return {...resultado,trabajados:0,normales:0,extras:0,limite:0,fuera_periodo:true,excepcion_motivo:'Fuera de período: inicio '+dia.fecha_inicio};
   Object.assign(resultado, reglaDelDia(dia, reglas));
   if (!Array.isArray(dia.tramos)) return { ...resultado, motivo: 'Fichaya no devolvió el detalle de tramos' };
+  if (!dia.tramos.length && !dia.ingreso && !dia.egreso && !(dia.minutos_fichados > 0) && !(dia.minutos_trabajados > 0) && !(dia.cantidad_tramos > 0)) {
+    return {...resultado, trabajados:0, normales:0, extras:0, sin_fichadas:true,
+      ausente:dia.fecha < hoy && !resultado.no_laborable && resultado.limite > 0};
+  }
+  if (!dia.tramos.length) return {...resultado, motivo:'Hay fichadas u horas informadas sin detalle de tramos'};
   const rangos = [];
   const avisos = new Set();
   for (const tramo of dia.tramos) {
@@ -85,7 +90,7 @@ function calcularDia(dia, reglas) {
   if (dia.estado_jornada === 'revisar') avisos.add('Jornada a revisar en Fichaya');
   if (resultado.limite === null) avisos.add('Falta definir el límite del domingo');
   resultado.motivo = [...avisos].join(' · ');
-  if (avisos.size) return resultado;
+  if (!rangos.length || resultado.limite === null) return resultado;
   resultado.normales = Math.min(resultado.trabajados, resultado.limite);
   resultado.extras = Math.max(0, resultado.trabajados - resultado.limite);
   return resultado;

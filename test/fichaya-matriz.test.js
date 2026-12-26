@@ -38,7 +38,7 @@ test('domingos y fechas no laborables no muestran diferencia negativa',()=>{
   assert.equal(m.columnas[4].noLaborable,false);
 });
 
-test('diferencia diaria resta una sola vez el límite, muestra negativos y respeta las reglas del mes',()=>{
+test('diferencia diaria resta una sola vez el límite, no descuenta jornadas parciales y respeta las reglas del mes',()=>{
   const datos={fecha_desde:'2026-12-01',calculo:{reglas:{semana:480,sabado:240,domingo:0},dias:[
     dia,
     {...dia,fecha:'2026-12-02',trabajados:420},
@@ -51,12 +51,12 @@ test('diferencia diaria resta una sola vez el límite, muestra negativos y respe
   ]}};
   const c=matriz(datos).filas[0].celdas;
   assert.equal(c['2026-12-01'].diferencia,60);
-  assert.equal(c['2026-12-02'].diferencia,-60);
+  assert.equal(c['2026-12-02'].diferencia,0);
   assert.equal(c['2026-12-03'].diferencia,0);
   assert.equal(c['2026-12-05'].diferencia,60);
   assert.equal(c['2026-12-06'].diferencia,300);
   assert.equal(c['2026-12-07'].diferencia,60);
-  assert.equal(c['2026-12-08'].diferencia,null);
+  assert.equal(c['2026-12-08'].diferencia,60);
   datos.calculo.reglas.semana=420;
   assert.equal(matriz(datos).filas[0].celdas['2026-12-01'].diferencia,120);
 });

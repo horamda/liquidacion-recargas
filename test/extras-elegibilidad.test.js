@@ -24,7 +24,7 @@ test('excepción individual exige tarifa del puesto y se puede revocar', () => {
  assert.equal(evaluar(persona,{tipo:'GERENTE'}).tarifa_compatible,false);
  assert.equal(evaluar({...persona,extras_autorizado:false},{tipo:'MANTENIMIENTO'}).habilitado_pago,false);
  assert.equal(evaluar({...persona,extras_autorizado:'true'},{tipo:'MANTENIMIENTO'}).habilitado_pago,false);
- const datos={resumen:[{empleado_id:1,sucursal_id:1,legajo:'007'}],dias:[{empleado_id:1,sucursal_id:1,estado_horas_extras:'aprobada',estado_jornada:'normal',minutos_extras_aprobados:60}]};
+ const datos={resumen:[{empleado_id:1,sucursal_id:1,legajo:'007'}],dias:[{empleado_id:1,sucursal_id:1,fecha:'2026-12-01',tramos:[{ingreso:'2026-12-01T08:00:00',egreso:'2026-12-01T17:00:00',completo:true}],estado_horas_extras:'aprobada',estado_jornada:'normal',minutos_extras_aprobados:60}]};
  const empleados=[{legajo:7,...persona}], tarifas=[{id:3,tipo:'MANTENIMIENTO',importe:1200}], asignaciones=[{empleado_id:1,tarifa_id:3}];
  assert.equal(calcularImportes(vincular(datos,empleados),tarifas,asignaciones).resumen[0].importe,1200);
  empleados[0].extras_autorizado=false;
@@ -55,7 +55,7 @@ test('vincula por legajo único, nunca por nombre ni ID externo', () => {
 });
 
 test('asignaciones viejas no pagan a excluidos y tarifa ajena no valoriza; conserva horas', () => {
- const datos={resumen:[{empleado_id:1,sucursal_id:1,puesto:'CHOFER',minutos_excedente:60}],dias:[{empleado_id:1,sucursal_id:1,estado_horas_extras:'aprobada',estado_jornada:'normal',minutos_extras_aprobados:60}]};
+ const datos={resumen:[{empleado_id:1,sucursal_id:1,puesto:'CHOFER',minutos_excedente:60}],dias:[{empleado_id:1,sucursal_id:1,fecha:'2026-12-01',tramos:[{ingreso:'2026-12-01T08:00:00',egreso:'2026-12-01T17:00:00',completo:true}],estado_horas_extras:'aprobada',estado_jornada:'normal',minutos_extras_aprobados:60}]};
  const tarifas=[{id:1,tipo:'ANALISTA DE LOGISTICA',importe:1000}];
  const asignaciones=[{empleado_id:1,tarifa_id:1}];
  let r=calcularImportes(datos,tarifas,asignaciones).resumen[0];
@@ -72,7 +72,7 @@ test('informe abierto recalcula elegibilidad; cierre histórico conserva snapsho
  const row={empleado_id:1,sucursal_id:1,fecha:'2026-12-01',tramos:[{inicio:'08:00',fin:'17:00'}],puesto:'CHOFER',tipo:'ANALISTA DE LOGISTICA',valor_hora:1000};
  const c={query:async(sql)=>({rows:sql.includes('extras_cierres')?[]:[row]})};
  const p=await informe('2026-12',c);
- assert.equal(p.total,0); assert.equal(p.jornadas[0].extras,60);
+ assert.equal(p.total,0); assert.equal(p.jornadas.length,0);
  const cerrado=await informe('2026-12',{query:async()=>({rows:[{detalle:{total:1000},creado:'antes'}]})});
  assert.equal(cerrado.total,1000); assert.equal(cerrado.cerrado,true);
 });

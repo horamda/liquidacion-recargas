@@ -83,10 +83,10 @@ test('marca datos ausentes, tramos incompletos, superpuestos y cierres automáti
   assert.equal(calcularDia(dia(fecha,undefined),REGLAS_DEFAULT).extras,null);
   const parcial=calcularDia(dia(fecha,[completo,{ingreso:fecha+'T14:00:00',egreso:null,completo:false}]),REGLAS_DEFAULT);
   assert.equal(parcial.trabajados,300);
-  assert.equal(parcial.extras,null);
+  assert.equal(parcial.extras,0);
   assert.equal(calcularDia(dia(fecha,[completo,tramo(fecha,'11:00','18:00')]),REGLAS_DEFAULT).trabajados,null);
-  assert.equal(calcularDia(dia(fecha,[{...completo,automatico:true}]),REGLAS_DEFAULT).extras,null);
-  assert.equal(calcularDia({...dia(fecha,[completo]),estado_jornada:'revisar'},REGLAS_DEFAULT).extras,null);
+  assert.equal(calcularDia(dia(fecha,[{...completo,automatico:true}]),REGLAS_DEFAULT).extras,0);
+  assert.equal(calcularDia({...dia(fecha,[completo]),estado_jornada:'revisar'},REGLAS_DEFAULT).extras,0);
   assert.equal(calcularDia(dia(fecha,[]),REGLAS_DEFAULT).extras,0);
 });
 

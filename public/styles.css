@@ -55,6 +55,7 @@ details summary{cursor:pointer;color:#1f3b57}
 .matriz-horas .matriz-sin-datos{color:#718096}
 .matriz-horas .matriz-diferencia-positiva{color:#16632a;font-weight:600}
 .matriz-horas .matriz-diferencia-negativa{color:#a3261b;font-weight:600}
+.matriz-horas td.matriz-ausente{background:#fde4e2;color:#a3261b}
 /* Encabezados y primeras tres columnas fijos en todas las vistas. */
 .tabla-scroll{max-height:65vh;overflow:auto;isolation:isolate}
 table.tabla-fija{border-collapse:separate;border-spacing:0}

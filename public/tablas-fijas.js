@@ -31,11 +31,12 @@
      const filas = [...tabla.rows];
      const referencia = filas.find(f => [...f.cells].every(c => c.colSpan === 1));
      if (!referencia) continue;
-     const anchos = [...referencia.cells].slice(0,3).map(c => c.getBoundingClientRect().width);
+     const cantidadFijas = tabla.classList.contains('matriz-horas') ? 1 : 3;
+     const anchos = [...referencia.cells].slice(0,cantidadFijas).map(c => c.getBoundingClientRect().width);
      for (const fila of filas) {
        let columna = 0, izquierda = 0;
        for (const celda of fila.cells) {
-         const fija = columna < 3 && columna + celda.colSpan <= 3;
+         const fija = columna < cantidadFijas && columna + celda.colSpan <= cantidadFijas;
          celda.classList.toggle('columna-fija', fija);
          if (fija) celda.style.setProperty('--columna-izquierda', izquierda + 'px');
          else celda.style.removeProperty('--columna-izquierda');

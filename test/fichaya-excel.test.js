@@ -1,0 +1,26 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const ExcelJS=require('exceljs');
+const {generarExcel}=require('../src/fichaya-excel');
+const {calcularImportes}=require('../src/fichaya');
+const {filtrarHabilitados}=require('../src/extras-elegibilidad');
+test('Excel y todas las colecciones respetan elegibilidad, sede y búsqueda; conserva cálculo y alertas',async()=>{
+ const d={fecha:'2026-12-01',empleado_id:1,sucursal_id:1,estado_jornada:'revisar',tramos:[{ingreso:'2026-12-01T08:00:00',egreso:'2026-12-01T17:06:00',completo:true,automatico:true}]};
+ const r={empleado_id:1,sucursal_id:1,legajo:'001',empleado:'Ana',puesto:'GERENTE',sucursal:'Central'};
+ const datos=calcularImportes({fecha_desde:'2026-12-01',resumen:[r,{...r,empleado_id:2,puesto:'CHOFER'},{...r,empleado_id:3,sucursal_id:2}],dias:[d,{...d,empleado_id:2},{...d,empleado_id:3,sucursal_id:2}]},[{id:1,tipo:'GERENTE',importe:1000}],[{empleado_id:1,tarifa_id:1}]);
+ const filtrados=filtrarHabilitados(datos);
+ for(const filas of [filtrados.resumen,filtrados.dias,filtrados.calculo.dias,filtrados.calculo.resumen]) assert.ok(filas.every(r=>r.empleado_id!==2));
+ const buffer=await generarExcel(filtrados,{sucursal:'1',busqueda:'001'});
+ const libro=new ExcelJS.Workbook();await libro.xlsx.load(buffer);
+ assert.deepEqual(libro.worksheets.map(h=>h.name),['Resumen','Detalle diario','Tramos','Criterios']);
+ const resumen=libro.getWorksheet('Resumen');
+ assert.equal(resumen.rowCount,2);
+ assert.equal(resumen.getCell('F2').value.getTime()-Date.UTC(1899,11,30),66*60000);
+ assert.equal(resumen.getCell('H2').value,1100);
+ assert.equal(resumen.getCell('F2').numFmt,'[h]:mm');
+ assert.equal(resumen.views[0].ySplit,1);
+ const diario=libro.getWorksheet('Detalle diario');
+ assert.equal(diario.getCell('G2').value,'Calculado con advertencia');
+ assert.match(diario.getCell('M2').value,/Salida automática/);
+ assert.equal(libro.getWorksheet('Tramos').getCell('H2').value,'Sí');
+});

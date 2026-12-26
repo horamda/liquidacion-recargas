@@ -104,3 +104,9 @@ Fichaya aporta el sector y se vincula el puesto del padrón local por legajo ún
 Las tarifas deben corresponder a la categoría del empleado. Las asignaciones antiguas no eluden esta regla. Se conservan las horas para consulta de todos los puestos; los importes abiertos se recalculan con elegibilidad y los cierres históricos conservan su snapshot. Los importes Fichaya siguen siendo estimaciones de extras aprobadas, sin registrar pagos.
 
 En Empleados se puede marcar **Autorizar horas extras por excepción** para una persona de cualquier otro puesto. La autorización se guarda por empleado y se aplica a los meses abiertos, tanto en Fichaya como en carga manual. Requiere tarifa mensual del mismo puesto; no permite usar una tarifa ajena. Desmarcarla revoca la excepción y vuelve a la regla por puesto. Los cierres existentes no se modifican.
+
+### Liquidación local y Excel de revisión
+
+La consulta de Horas extras y la descarga Excel incluyen solo personal habilitado por puesto o excepción individual. El importe usa los minutos extra calculados localmente con las reglas, calendario y altas guardados; no requiere aprobación en Fichaya. Las jornadas cortas no descuentan y las ausencias confirmadas se marcan sin débito. Los tramos completos con salida automática o marca revisar se calculan y conservan su advertencia; los incompletos se omiten. Sin tramos suficientes, fechas inválidas o superposiciones, queda pendiente.
+
+Descargar Excel exporta un .xlsx con Resumen, Detalle diario, Tramos y Criterios, usando mes, sede y búsqueda seleccionados y una consulta actualizada al servidor. Se indican valores sin tarifa, advertencias y ausencias, con tiempos numéricos y filtros. Es una liquidación calculada para revisar: no registra un pago ni cierre.

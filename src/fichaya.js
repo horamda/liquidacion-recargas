@@ -7,14 +7,14 @@ const { REGLAS_DEFAULT, validarReglas, calcularMes, validarCalendario } = requir
 // Mismo alcance que GET /api/v1/external/horas-extras de Fichaya (nombres normalizados).
 const SECTORES = ['operaciones','almacen','logistica'];
 
-function calcularImportes(datos, tarifas, asignaciones) {
+function calcularImportes(datos, tarifas, asignaciones, calculo = calcularMes(datos, REGLAS_DEFAULT)) {
  const resumen = datos.resumen.map((r) => {
    const tarifa = tarifas.find((t) => t.id === asignaciones.find((a) => a.empleado_id === r.empleado_id)?.tarifa_id);
    const politica = elegibilidad.evaluar(r, tarifa);
-   const minutos = datos.dias.filter((d) => !d.fuera_periodo && d.empleado_id === r.empleado_id && d.sucursal_id === r.sucursal_id && d.estado_horas_extras === 'aprobada' && d.estado_jornada !== 'revisar').reduce((s,d) => s+d.minutos_extras_aprobados,0);
+   const minutos = calculo.dias.filter(d => !d.fuera_periodo && d.empleado_id === r.empleado_id && d.sucursal_id === r.sucursal_id).reduce((s,d) => s+(d.extras ?? 0),0);
    return {...r, ...politica, minutos_a_liquidar:politica.habilitado_pago ? minutos : 0, tarifa_id:politica.tarifa_compatible ? tarifa.id : null, valor_hora:politica.tarifa_compatible ? tarifa.importe : null, importe:!politica.habilitado_pago ? 0 : politica.tarifa_compatible ? Math.round(minutos*Number(tarifa.importe)/60*100)/100 : null, tarifas_permitidas:tarifas.filter(t => elegibilidad.evaluar(r,t).tarifa_compatible).map(t => t.id)};
  });
- return {...datos, resumen, tarifas};
+ return {...datos, resumen, tarifas, calculo};
 }
 
 function configuracion() {
@@ -139,17 +139,22 @@ function crearCliente(fetchImpl = fetch, leerConfig = configuracion) {
 }
 function registrar(app,h) {
  const cliente=crearCliente();
+ const consultarHabilitados=async(mes)=>{
+   const datos=await cliente.consultar(mes);
+   const personal=(await pool.query('SELECT legajo,puesto,extras_autorizado FROM empleados')).rows;
+   return elegibilidad.filtrarHabilitados(elegibilidad.vincular(datos,personal));
+ };
  app.get('/api/fichaya/altas',h(async(req,res)=>{
-   const datos=await cliente.consultar(mesValido(req.query.mes));
+   const datos=await consultarHabilitados(mesValido(req.query.mes));
    const guardadas=await altas.leerAltas(configuracion().empresa);
    res.set('Cache-Control','no-store').json({inicio_general:altas.INICIO,empleados:altas.catalogo(datos).map((e)=>({...e,fecha_inicio:guardadas.find((a)=>a.empleado_id===e.empleado_id)?.fecha_inicio || ''}))});
  }));
  app.post('/api/fichaya/altas/preview',h(async(req,res)=>{
-   const datos=await cliente.consultar(mesValido(req.body?.mes));
+   const datos=await consultarHabilitados(mesValido(req.body?.mes));
    res.json({items:altas.prepararImportacion(req.body?.csv,altas.catalogo(datos))});
  }));
  app.put('/api/fichaya/altas',h(async(req,res)=>{
-   const datos=await cliente.consultar(mesValido(req.body?.mes));
+   const datos=await consultarHabilitados(mesValido(req.body?.mes));
    res.json(await altas.guardarAltas(configuracion().empresa,req.body?.items,altas.catalogo(datos)));
  }));
  const claveReglas = (mes) => {
@@ -176,8 +181,8 @@ function registrar(app,h) {
  app.get('/api/fichaya/estado',h(async (req,res) => {
    const cfg=configuracion(); res.set('Cache-Control','no-store').json({configurado:!cfg.faltantes.length,faltantes:cfg.faltantes});
  }));
- app.get('/api/fichaya/horas',h(async (req,res) => {
-   const mes=mesValido(req.query.mes), cfg=configuracion();
+ const obtenerHoras = async (mes) => {
+   mesValido(mes); const cfg=configuracion();
    const datos=altas.aplicarAltas(await cliente.consultar(mes),await altas.leerAltas(cfg.empresa));
    const [tarifas,asignaciones,empleados]=await Promise.all([
      pool.query('SELECT * FROM extras_tarifas WHERE mes=$1 ORDER BY tipo',[mes]),
@@ -185,7 +190,14 @@ function registrar(app,h) {
      pool.query('SELECT legajo,puesto,extras_autorizado FROM empleados')
    ]);
    const reglas = await leerReglas(mes);
-   res.set('Cache-Control','no-store').json({ ...calcularImportes(elegibilidad.vincular(datos,empleados.rows),tarifas.rows,asignaciones.rows), calculo: calcularMes(datos, reglas) });
+   const resultado=calcularImportes(elegibilidad.vincular(datos,empleados.rows),tarifas.rows,asignaciones.rows,calcularMes(datos,reglas));
+   return elegibilidad.filtrarHabilitados(resultado);
+ };
+ app.get('/api/fichaya/horas',h(async(req,res)=>res.set('Cache-Control','no-store').json(await obtenerHoras(req.query.mes))));
+ app.get('/api/fichaya/excel',h(async(req,res)=>{
+   const mes=mesValido(req.query.mes);
+   const buffer=await require('./fichaya-excel').generarExcel(await obtenerHoras(mes),{sucursal:req.query.sucursal,busqueda:req.query.busqueda});
+   res.set({'Cache-Control':'no-store','Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Content-Disposition':`attachment; filename=horas-extras-${mes}.xlsx`}).send(buffer);
  }));
  app.put('/api/fichaya/tarifa',h(async (req,res) => {
    const mes=mesValido(req.body?.mes), empleado=Number(req.body?.empleado_id), tarifa=Number(req.body?.tarifa_id), cfg=configuracion();
