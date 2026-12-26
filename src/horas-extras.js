@@ -1,6 +1,9 @@
+const elegibilidad = require('./extras-elegibilidad');
 const { pool, tx } = require('./db');
 
 const SCHEMA = `
+ALTER TABLE empleados ADD COLUMN IF NOT EXISTS sector TEXT NOT NULL DEFAULT '';
+ALTER TABLE empleados ADD COLUMN IF NOT EXISTS extras_autorizado BOOLEAN NOT NULL DEFAULT false;
 CREATE TABLE IF NOT EXISTS extras_tarifas (
  id SERIAL PRIMARY KEY, mes TEXT NOT NULL, tipo TEXT NOT NULL,
  importe NUMERIC(14,2) NOT NULL CHECK (importe > 0), UNIQUE(mes,tipo)
@@ -56,10 +59,10 @@ async function informe(mes, c = pool) {
  mesValido(mes);
  const { rows: [cierre] } = await c.query('SELECT * FROM extras_cierres WHERE mes=$1', [mes]);
  if (cierre) return { ...cierre.detalle, cerrado: true, creado: cierre.creado };
- const { rows } = await c.query(`SELECT j.*, e.nombre AS empleado, s.nombre AS sucursal, t.tipo, t.importe AS valor_hora
+ const { rows } = await c.query(`SELECT j.*, e.nombre AS empleado, e.puesto, e.sector, e.extras_autorizado, s.nombre AS sucursal, t.tipo, t.importe AS valor_hora
  FROM extras_jornadas j JOIN empleados e ON e.id=j.empleado_id JOIN sucursales s ON s.id=j.sucursal_id
  JOIN extras_tarifas t ON t.id=j.tarifa_id WHERE to_char(j.fecha,'YYYY-MM')=$1 ORDER BY j.fecha,e.nombre`, [mes]);
- const jornadas = rows.map((j) => { const calc = calcularJornada(j.fecha,j.tramos); return { ...j, ...calc, importe: Math.round(calc.extras*j.valor_hora/60*100)/100 }; });
+ const jornadas = rows.map((j) => { const calc = calcularJornada(j.fecha,j.tramos); const politica = elegibilidad.evaluar(j,{tipo:j.tipo}); return { ...j, ...calc, ...politica, importe: politica.tarifa_compatible ? Math.round(calc.extras*j.valor_hora/60*100)/100 : 0 }; });
  const grupos = new Map();
  for (const j of jornadas) {
    const key = `${j.empleado_id}|${j.sucursal_id}`;
@@ -71,6 +74,7 @@ async function informe(mes, c = pool) {
 }
 function registrar(app,h) {
  const base = '/api/horas-extras';
+ app.get(base+'/empleados', h(async(req,res) => res.json((await pool.query('SELECT * FROM empleados ORDER BY nombre')).rows.map(e => ({...e,...elegibilidad.evaluar(e)})))));
  app.get(base, h(async (req,res) => res.json(await informe(req.query.mes))));
  app.get(base+'/tarifas', h(async (req,res) => res.json((await pool.query('SELECT * FROM extras_tarifas WHERE mes=$1 ORDER BY tipo', [mesValido(req.query.mes)])).rows)));
  app.get(base+'/tarifas/estado', h(async (req,res) => {
@@ -99,6 +103,9 @@ function registrar(app,h) {
      if (![1,2].includes(Number(b.sucursal_id))) throw new Error('Elegí Casa Central o Dolores');
      const { rows: [tarifa] } = await c.query('SELECT * FROM extras_tarifas WHERE id=$1 AND mes=$2',[b.tarifa_id,mes]);
      if (!tarifa) throw new Error('Cargá el importe del tipo de puesto para el mes de la jornada');
+     const persona = (await c.query('SELECT * FROM empleados WHERE id=$1',[b.empleado_id])).rows[0];
+     const politica = elegibilidad.evaluar(persona,tarifa);
+     if (!politica.tarifa_compatible) throw new Error(politica.motivo_pago);
      if (method === 'put') {
        const { rows: [old] } = await c.query('SELECT fecha FROM extras_jornadas WHERE id=$1',[req.params.id]);
        if (!old) throw new Error('Jornada inexistente');
@@ -129,6 +136,7 @@ function registrar(app,h) {
    const mes = mesValido(req.body?.mes); await bloqueado(c,mes);
    const p = await informe(mes,c);
    if (!p.jornadas.length) throw new Error('No hay jornadas para liquidar');
+   if (p.jornadas.some(j => j.habilitado_pago && j.extras > 0 && !j.tarifa_compatible)) throw new Error('Hay empleados habilitados con extras sin tarifa compatible. Corregí sus jornadas antes de cerrar');
    await c.query('INSERT INTO extras_cierres(mes,detalle) VALUES ($1,$2)',[mes,JSON.stringify(p)]); return { ...p,cerrado:true };
  }))));
  app.post(base+'/reabrir', h(async (req,res) => res.json(await escribir(async (c) => {

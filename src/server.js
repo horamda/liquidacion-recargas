@@ -89,11 +89,15 @@ function validarEmpleado(b) {
     legajo: b.legajo === '' || b.legajo == null ? null : Number(b.legajo),
     nombre: String(b.nombre || '').trim().toUpperCase(),
     puesto: String(b.puesto || '').trim().toUpperCase(),
+    extras_autorizado: b.extras_autorizado === undefined ? null : b.extras_autorizado,
+    sector: b.sector === undefined ? null : String(b.sector || '').trim().toUpperCase(),
     condicion: b.condicion ? String(b.condicion).toUpperCase() : null,
     activo: b.activo !== false,
     alias: (Array.isArray(b.alias) ? b.alias : String(b.alias || '').split(/[,;\n]/))
       .map((a) => String(a).trim().toUpperCase()).filter(Boolean),
   };
+  if (e.extras_autorizado !== null && typeof e.extras_autorizado !== 'boolean') throw new Error('La autorizacion de extras debe ser verdadera o falsa');
+  if (e.sector !== null && !['','ALMACEN','OPERACIONES','LOGISTICA'].includes(e.sector)) throw new Error('Sector invalido');
   if (!e.nombre) throw new Error('Falta el nombre');
   if (e.legajo !== null && !Number.isInteger(e.legajo)) throw new Error('Legajo inválido');
   if (!e.puesto || e.puesto.length > 100) throw new Error('Ingresá un puesto de hasta 100 caracteres');
@@ -114,8 +118,8 @@ app.post('/api/empleados/importar', h(async (req, res) => {
 app.post('/api/empleados', h(async (req, res) => {
   const e = validarEmpleado(req.body || {});
   const { rows: [r] } = await pool.query(
-    'INSERT INTO empleados(legajo, nombre, puesto, condicion, activo, alias) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *',
-    [e.legajo, e.nombre, e.puesto, e.condicion, e.activo, e.alias],
+    "INSERT INTO empleados(legajo, nombre, puesto, condicion, activo, alias, sector, extras_autorizado) VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7,''),COALESCE($8,false)) RETURNING *",
+    [e.legajo, e.nombre, e.puesto, e.condicion, e.activo, e.alias, e.sector, e.extras_autorizado],
   );
   await planilla.revincular();
   res.json(r);
@@ -123,8 +127,8 @@ app.post('/api/empleados', h(async (req, res) => {
 app.put('/api/empleados/:id', h(async (req, res) => {
   const e = validarEmpleado(req.body || {});
   const { rows: [r] } = await pool.query(
-    'UPDATE empleados SET legajo=$2, nombre=$3, puesto=$4, condicion=$5, activo=$6, alias=$7 WHERE id=$1 RETURNING *',
-    [Number(req.params.id), e.legajo, e.nombre, e.puesto, e.condicion, e.activo, e.alias],
+    'UPDATE empleados SET legajo=$2, nombre=$3, puesto=$4, condicion=$5, activo=$6, alias=$7, sector=COALESCE($8,sector), extras_autorizado=COALESCE($9,extras_autorizado) WHERE id=$1 RETURNING *',
+    [Number(req.params.id), e.legajo, e.nombre, e.puesto, e.condicion, e.activo, e.alias, e.sector, e.extras_autorizado],
   );
   if (!r) throw Object.assign(new Error('Empleado inexistente'), { status: 404 });
   await planilla.revincular();

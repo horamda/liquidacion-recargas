@@ -17,7 +17,7 @@ test('CSV de Excel con BOM y separadores admite fechas locales e ISO sin confund
 });
 
 test('antes del alta no hay horas, diferencias, alertas ni importes; fecha inicial inclusiva',()=>{
- const d={empleado_id:7,sucursal_id:1,empleado:'Ana',estado_jornada:'normal',estado_horas_extras:'aprobada',minutos_extras_aprobados:120};
+ const d={puesto:'ANALISTA DE LOGISTICA',empleado_id:7,sucursal_id:1,empleado:'Ana',estado_jornada:'normal',estado_horas_extras:'aprobada',minutos_extras_aprobados:120};
  const dias=['2026-12-14','2026-12-15'].map((fecha)=>({...d,fecha,tramos:[{ingreso:fecha+'T07:00:00',egreso:fecha+'T17:00:00',completo:true,automatico:false}]}));
  const original={fecha_desde:'2026-12-01',dias,resumen:[d]};
  const datos=aplicarAltas(original,[{empleado_id:7,fecha_inicio:'2026-12-15'}]);
@@ -27,7 +27,7 @@ test('antes del alta no hay horas, diferencias, alertas ni importes; fecha inici
  assert.equal(calc.dias[0].motivo,'');
  assert.equal(calc.resumen[0].trabajados,600);
  assert.equal(calc.resumen[0].extras,120);
- assert.equal(calcularImportes(datos,[{id:1,importe:1000}],[{empleado_id:7,tarifa_id:1}]).resumen[0].importe,2000);
+ assert.equal(calcularImportes(datos,[{id:1,importe:1000,tipo:'ANALISTA DE LOGISTICA'}],[{empleado_id:7,tarifa_id:1}]).resumen[0].importe,2000);
  assert.equal(original.dias[0].fuera_periodo,undefined);
  assert.equal(aplicarAltas(original,[]).dias[0].fecha_inicio,'2026-12-01');
 });

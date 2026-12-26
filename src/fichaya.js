@@ -1,3 +1,4 @@
+const elegibilidad = require('./extras-elegibilidad');
 const { mesValido } = require('./horas-extras');
 const { pool } = require('./db');
 const altas = require('./fichaya-altas');
@@ -9,8 +10,9 @@ const SECTORES = ['operaciones','almacen','logistica'];
 function calcularImportes(datos, tarifas, asignaciones) {
  const resumen = datos.resumen.map((r) => {
    const tarifa = tarifas.find((t) => t.id === asignaciones.find((a) => a.empleado_id === r.empleado_id)?.tarifa_id);
+   const politica = elegibilidad.evaluar(r, tarifa);
    const minutos = datos.dias.filter((d) => !d.fuera_periodo && d.empleado_id === r.empleado_id && d.sucursal_id === r.sucursal_id && d.estado_horas_extras === 'aprobada' && d.estado_jornada !== 'revisar').reduce((s,d) => s+d.minutos_extras_aprobados,0);
-   return {...r, minutos_a_liquidar:minutos, tarifa_id:tarifa?.id || null, valor_hora:tarifa?.importe ?? null, importe:tarifa ? Math.round(minutos*Number(tarifa.importe)/60*100)/100 : null};
+   return {...r, ...politica, minutos_a_liquidar:politica.habilitado_pago ? minutos : 0, tarifa_id:politica.tarifa_compatible ? tarifa.id : null, valor_hora:politica.tarifa_compatible ? tarifa.importe : null, importe:!politica.habilitado_pago ? 0 : politica.tarifa_compatible ? Math.round(minutos*Number(tarifa.importe)/60*100)/100 : null, tarifas_permitidas:tarifas.filter(t => elegibilidad.evaluar(r,t).tarifa_compatible).map(t => t.id)};
  });
  return {...datos, resumen, tarifas};
 }
@@ -51,13 +53,16 @@ function resumir(payload, empresa, rango) {
    dia.tramos = r.tramos;
    dia.empresa_id = r.empresa_id;
    dia.sector_id = r.sector_id;
+   dia.sector_nombre = r.sector_nombre;
    dia.ingreso = r.ingreso;
    dia.egreso = r.egreso;
    dia.horas_totales = r.horas_totales;
    dia.cantidad_tramos = r.cantidad_tramos;
    campos.forEach((campo) => { dia[campo] = r[campo]; });
    const grupoKey = `${r.empleado_id}|${r.sucursal_id}`;
-   const grupo = grupos.get(grupoKey) || { empleado_id:dia.empleado_id, sucursal_id:dia.sucursal_id, sucursal:dia.sucursal, legajo:dia.legajo, empleado:dia.empleado, dias:0, revisar:0, pendientes:0, ...Object.fromEntries(campos.map((c) => [c,0])) };
+   const grupo = grupos.get(grupoKey) || { empleado_id:dia.empleado_id, sucursal_id:dia.sucursal_id, sucursal:dia.sucursal, legajo:dia.legajo, empleado:dia.empleado, sector_nombre:dia.sector_nombre, dias:0, revisar:0, pendientes:0, ...Object.fromEntries(campos.map((c) => [c,0])) };
+   // No atribuir todo el mes a Almacén si la fuente mezcla sectores.
+   if (normalizar(grupo.sector_nombre) !== normalizar(dia.sector_nombre)) grupo.sector_nombre = 'Sector por revisar';
    campos.forEach((campo) => { grupo[campo] += r[campo]; });
    grupo.dias++; grupo.revisar += r.estado_jornada === 'revisar' ? 1 : 0;
    grupo.pendientes += ['pendiente','visto_jefe'].includes(r.estado_horas_extras) ? 1 : 0;
@@ -174,12 +179,13 @@ function registrar(app,h) {
  app.get('/api/fichaya/horas',h(async (req,res) => {
    const mes=mesValido(req.query.mes), cfg=configuracion();
    const datos=altas.aplicarAltas(await cliente.consultar(mes),await altas.leerAltas(cfg.empresa));
-   const [tarifas,asignaciones]=await Promise.all([
+   const [tarifas,asignaciones,empleados]=await Promise.all([
      pool.query('SELECT * FROM extras_tarifas WHERE mes=$1 ORDER BY tipo',[mes]),
-     pool.query('SELECT empleado_id::float8 AS empleado_id,tarifa_id FROM extras_fichaya_tarifas WHERE empresa_id=$1 AND mes=$2',[cfg.empresa,mes])
+     pool.query('SELECT empleado_id::float8 AS empleado_id,tarifa_id FROM extras_fichaya_tarifas WHERE empresa_id=$1 AND mes=$2',[cfg.empresa,mes]),
+     pool.query('SELECT legajo,puesto,extras_autorizado FROM empleados')
    ]);
    const reglas = await leerReglas(mes);
-   res.set('Cache-Control','no-store').json({ ...calcularImportes(datos,tarifas.rows,asignaciones.rows), calculo: calcularMes(datos, reglas) });
+   res.set('Cache-Control','no-store').json({ ...calcularImportes(elegibilidad.vincular(datos,empleados.rows),tarifas.rows,asignaciones.rows), calculo: calcularMes(datos, reglas) });
  }));
  app.put('/api/fichaya/tarifa',h(async (req,res) => {
    const mes=mesValido(req.body?.mes), empleado=Number(req.body?.empleado_id), tarifa=Number(req.body?.tarifa_id), cfg=configuracion();
@@ -188,6 +194,11 @@ function registrar(app,h) {
    if (!datos.resumen.some((r) => r.empleado_id===empleado)) throw new Error('Empleado fuera del período o de Logística');
    if (!tarifa) await pool.query('DELETE FROM extras_fichaya_tarifas WHERE empresa_id=$1 AND empleado_id=$2 AND mes=$3',[cfg.empresa,empleado,mes]);
    else {
+     const personal = (await pool.query('SELECT legajo,puesto,extras_autorizado FROM empleados')).rows;
+     const persona = elegibilidad.vincular(datos,personal).resumen.find(r => r.empleado_id === empleado);
+     const t = (await pool.query('SELECT * FROM extras_tarifas WHERE id=$1 AND mes=$2',[tarifa,mes])).rows[0];
+     const politica = elegibilidad.evaluar(persona,t);
+     if (!politica.tarifa_compatible) throw new Error(politica.motivo_pago);
      const result=await pool.query(`INSERT INTO extras_fichaya_tarifas(empresa_id,empleado_id,mes,tarifa_id)
        SELECT $1,$2,$3,id FROM extras_tarifas WHERE id=$4 AND mes=$3
        ON CONFLICT(empresa_id,empleado_id,mes) DO UPDATE SET tarifa_id=EXCLUDED.tarifa_id`,[cfg.empresa,empleado,mes,tarifa]);

@@ -1,6 +1,6 @@
 /* global api, main, CFG, $, $$, esc, fecha, money, toast, tryRun */
 async function vHorasExtras() {
- const empleados = await api('/api/empleados');
+ const empleados = await api('/api/horas-extras/empleados');
  const base = '/api/horas-extras';
  let tarifas = [], informe, solicitud = 0;
  const horas = (m) => `${Math.floor(m/60)} h ${String(m%60).padStart(2,'0')} min`;
@@ -8,10 +8,10 @@ async function vHorasExtras() {
  <p>Lunes a viernes: 8 horas normales. Sábados: 4 horas normales; el excedente es extra. Los cortes no se cuentan. Cada jornada usa la regla de su fecha de ingreso, incluso si termina al día siguiente. Domingos pendientes de definir.</p>
  <div class="card row"><label>Mes de liquidación<input id="hemes" type="month" min="2000-01" max="2100-12" value="${CFG.hoy.slice(0,7)}"></label><label>Sede del informe<select id="hesede"><option value="">Todas</option><option value="1">Casa Central</option><option value="2">Dolores</option></select></label><button id="hever" class="sec">Actualizar</button><span id="heestado"></span></div>
  <p><a href="#tarifas-extras">Administrar tarifas de horas extras por puesto en Tarifas</a></p>
- <div class="card"><h3>Carga de jornada</h3><p>Una jornada por empleado y fecha. Para horarios cortados, agregá todos los tramos en la misma jornada. <a href="#empleados">Administrar personal</a>.</p>
+ <div class="card"><h3>Carga de jornada</h3><p>Solo se pueden cargar pagos para los puestos habilitados y las personas autorizadas por excepción. Para operarios y supervisores con puesto genérico, completá el sector Almacén en Empleados.</p><p>Una jornada por empleado y fecha. Para horarios cortados, agregá todos los tramos en la misma jornada. <a href="#empleados">Administrar personal</a>.</p>
  <form id="hejf"><input id="hejid" type="hidden"><div class="row">
  <label>Fecha<input id="hefecha" type="date" required></label>
- <label>Empleado<select id="heempleado" required><option value="">Elegir empleado</option>${empleados.map((e) => `<option value="${e.id}">${esc(e.nombre)}${e.activo ? '' : ' (inactivo)'}</option>`).join('')}</select></label>
+ <label>Empleado<select id="heempleado" required><option value="">Elegir empleado</option>${empleados.filter(e => e.habilitado_pago).map((e) => `<option value="${e.id}">${esc(e.nombre)}${e.activo ? '' : ' (inactivo)'}</option>`).join('')}</select></label>
  <label>Sede<select id="hejsede"><option value="1">Casa Central</option><option value="2">Dolores</option></select></label>
  <label>Tipo de puesto<select id="hetarifa" required></select></label></div>
  <div id="hetramos"></div><p><button type="button" id="heagregar" class="sec">+ Agregar tramo</button></p>
@@ -38,7 +38,7 @@ async function vHorasExtras() {
    $('#hecerrar').textContent = informe.cerrado ? 'Reabrir mes' : 'Confirmar liquidación del mes';
    $('#hecerrar').disabled = !informe.jornadas.length;
    $$('#hejf input, #hejf select, #hejf button').forEach((el) => { el.disabled = informe.cerrado; });
-   $('#hejornadas').innerHTML = `<div class="scroll"><table><thead><tr><th>Fecha</th><th>Empleado / sede</th><th>Tipo</th><th>Tramos</th><th>Normales</th><th>Extras</th><th>Importe</th><th></th></tr></thead><tbody>${js.map((j) => `<tr><td>${fecha(j.fecha)}</td><td>${esc(j.empleado)}<div class="muted">${esc(j.sucursal)}</div></td><td>${esc(j.tipo)}</td><td>${j.tramos.map((t) => `${esc(t.inicio)}–${esc(t.fin)}${t.dia_siguiente ? ' (+1 día)' : ''}`).join('<br>')}<div class="muted">${esc(j.observaciones)}</div></td><td>${horas(j.normales)}</td><td>${horas(j.extras)}</td><td>${money(j.importe)}</td><td>${informe.cerrado ? '' : `<button class="sec" data-hejedit="${j.id}">Editar</button> <button class="peligro" data-hejdel="${j.id}">Eliminar</button>`}</td></tr>`).join('')}</tbody></table></div>`;
+   $('#hejornadas').innerHTML = `<div class="scroll"><table><thead><tr><th>Fecha</th><th>Empleado / sede</th><th>Tipo</th><th>Tramos</th><th>Normales</th><th>Extras</th><th>Importe</th><th></th></tr></thead><tbody>${js.map((j) => `<tr><td>${fecha(j.fecha)}</td><td>${esc(j.empleado)}<div class="muted">${esc(j.sucursal)}</div></td><td>${esc(j.tipo)}</td><td>${j.tramos.map((t) => `${esc(t.inicio)}–${esc(t.fin)}${t.dia_siguiente ? ' (+1 día)' : ''}`).join('<br>')}<div class="muted">${esc(j.observaciones)}</div></td><td>${horas(j.normales)}</td><td>${horas(j.extras)}</td><td>${money(j.importe)}${j.motivo_pago && !j.tarifa_compatible ? `<div class="muted">${esc(j.motivo_pago)}</div>` : ''}</td><td>${informe.cerrado ? '' : `<button class="sec" data-hejedit="${j.id}">Editar</button> <button class="peligro" data-hejdel="${j.id}">Eliminar</button>`}</td></tr>`).join('')}</tbody></table></div>`;
    $$('[data-hejedit]').forEach((el) => { el.onclick = () => {
      const j = informe.jornadas.find((x) => x.id === Number(el.dataset.hejedit));
      for (const [id,key] of Object.entries({ hejid:'id',hefecha:'fecha',heempleado:'empleado_id',hejsede:'sucursal_id',hetarifa:'tarifa_id',heobs:'observaciones' })) $('#'+id).value=j[key];

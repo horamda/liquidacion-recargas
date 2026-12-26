@@ -94,3 +94,13 @@ Las tablas se crean automáticamente al iniciar la aplicación mediante la migra
 ## Filtro VALIDAS del informe mensual
 
 El informe y su impresi?n/PDF permiten elegir R (Real), S (Simulado) o AMBOS. AMBOS es la opci?n inicial e incluye tambi?n filas sin clasificaci?n. La sincronizaci?n importa la columna VALIDAS y actualiza su valor en recargas existentes. Tras desplegar, sincronizar la planilla para completar los valores hist?ricos; el filtro afecta ?nicamente al informe mensual.
+
+### Elegibilidad para pago de horas extras
+
+Cobran por puesto OPERARIO DE ALMACEN, ANALISTA DE LOGISTICA, SUPERVISOR DE ALMACEN y GERENTE (incluye GERENTE OPERACIONES y GERENTE DE OPERACIONES). Los puestos genéricos OPERARIO INTERNO (PICKEROS), OPERARIO INTERNO, OPERARIO y SUPERVISOR/A o SUPERVISOR requieren sector ALMACEN. No se incluyen automáticamente jefes, choferes, ayudantes ni otros puestos.
+
+Fichaya aporta el sector y se vincula el puesto del padrón local por legajo único (no por nombre ni ID). Legajos ausentes o ambiguos quedan sin habilitar. Para carga manual, completar el nuevo campo Sector en Empleados; los registros anteriores quedan sin sector hasta su revisión. Las nuevas importaciones conservan el sector del archivo.
+
+Las tarifas deben corresponder a la categoría del empleado. Las asignaciones antiguas no eluden esta regla. Se conservan las horas para consulta de todos los puestos; los importes abiertos se recalculan con elegibilidad y los cierres históricos conservan su snapshot. Los importes Fichaya siguen siendo estimaciones de extras aprobadas, sin registrar pagos.
+
+En Empleados se puede marcar **Autorizar horas extras por excepción** para una persona de cualquier otro puesto. La autorización se guarda por empleado y se aplica a los meses abiertos, tanto en Fichaya como en carga manual. Requiere tarifa mensual del mismo puesto; no permite usar una tarifa ajena. Desmarcarla revoca la excepción y vuelve a la regla por puesto. Los cierres existentes no se modifican.

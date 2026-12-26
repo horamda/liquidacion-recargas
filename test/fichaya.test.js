@@ -4,7 +4,7 @@ const {crearCliente,resumir,rangoMes}=require('../src/fichaya');
 const {calcularImportes}=require('../src/fichaya');
 
 test('importes: solo aprobadas sin revisar, tarifa mensual y ausencia explícita de valor',()=>{
- const resumen=[{empleado_id:1,sucursal_id:10},{empleado_id:2,sucursal_id:10}];
+ const resumen=[{empleado_id:1,sucursal_id:10},{empleado_id:2,sucursal_id:10}].map(r=>({...r,puesto:'ANALISTA DE LOGISTICA'}));
  const dia={empleado_id:1,sucursal_id:10,estado_jornada:'ok',minutos_extras_aprobados:90};
  const datos={resumen,dias:[
    {...dia,estado_horas_extras:'aprobada'},
@@ -14,7 +14,7 @@ test('importes: solo aprobadas sin revisar, tarifa mensual y ausencia explícita
    {...dia,estado_horas_extras:'aprobada',estado_jornada:'revisar'},
    {...dia,empleado_id:2,estado_horas_extras:'aprobada'}
  ]};
- const p=calcularImportes(datos,[{id:5,importe:1000}],[{empleado_id:1,tarifa_id:5}]);
+ const p=calcularImportes(datos,[{id:5,importe:1000,tipo:'ANALISTA DE LOGISTICA'}],[{empleado_id:1,tarifa_id:5}]);
  assert.equal(p.resumen[0].minutos_a_liquidar,90);
  assert.equal(p.resumen[0].importe,1500);
  assert.equal(p.resumen[1].minutos_a_liquidar,90);

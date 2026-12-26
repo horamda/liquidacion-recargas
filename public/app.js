@@ -271,7 +271,7 @@ async function vDirectos() {
       <button class="sec chico" id="ninguno">Ninguno</button>
       <span class="muted" id="cuenta"></span></div>
     <div class="scroll" style="margin-top:8px"><table><thead><tr><th></th><th>Legajo</th><th>Empleado</th><th>Puesto</th><th class="n">Importe</th><th>Detalle particular (opcional)</th></tr></thead><tbody>
-      ${emps.map((e) => `<tr data-n="${esc(e.nombre.toLowerCase())}"><td><input type="checkbox" class="sel" value="${e.id}"></td><td>${esc(e.legajo ?? '—')}</td><td>${esc(e.nombre)}</td><td>${esc(puestoTexto(e.puesto))}</td>
+      ${emps.map((e) => `<tr data-n="${esc(e.nombre.toLowerCase())}"><td><input type="checkbox" class="sel" value="${e.id}"></td><td>${esc(e.legajo ?? '—')}</td><td>${esc(e.nombre)}</td><td>${esc(puestoTexto(e.puesto))}${e.extras_autorizado?'<div class="chip">Extras autorizadas por excepción</div>':''}</td>
       <td class="n"><input type="number" class="imp" step="0.01" min="0" style="width:130px"></td><td><input class="det" style="width:100%"></td></tr>`).join('')}
     </tbody></table></div>
     <p><button id="crear">Generar recibos</button></p>
@@ -428,23 +428,25 @@ async function vEmpleados() {
     ${sinv.map((s, i) => `<tr><td><b>${esc(s.nombre)}</b></td><td class="c">${s.cant}</td><td>${fecha(s.desde)} – ${fecha(s.hasta)}</td>
     <td><select id="v${i}"><option value="">— elegir —</option>${opts}</select> <button class="chico" data-vin="${i}" data-nombre="${esc(s.nombre)}">Vincular</button></td></tr>`).join('')}
     </tbody></table></div>` : ''}
-  <div class="card"><h3 style="margin-top:0" id="ftit">Nuevo empleado</h3>
+  <div class="card"><h3 style="margin-top:0" id="ftit">Nuevo empleado</h3><p class="muted">Gerente, operarios de almacén, analista de logística y supervisor de almacén cobran por puesto. Para otra persona, marcá la autorización excepcional y cargá en Tarifas el importe mensual de su puesto. Desmarcarla vuelve a aplicar la regla por puesto.</p>
     <div class="row">
       <input type="hidden" id="eid">
       <label>Legajo<input type="number" id="leg" style="width:90px"></label>
       <label style="min-width:260px">Apellido, Nombre<input id="nom"></label>
+      <label>Sector<select id="emp-sector"><option value="">Sin definir</option><option value="ALMACEN">Almacén</option><option value="OPERACIONES">Operaciones</option><option value="LOGISTICA">Logística</option></select></label>
       <label>Puesto<input id="pue" list="puestos" maxlength="100" placeholder="Elegir o escribir puesto"><datalist id="puestos">${[...new Set(['CHOFER', 'AYUDANTE', ...emps.map((e) => e.puesto)])].sort().map((p) => `<option value="${esc(p)}"></option>`).join('')}</datalist></label>
       <label>Condición<select id="con"><option value="">— sin dato —</option><option value="FIJO">Permanente</option><option value="TEMPORARIO">Temporario</option></select></label>
       <label style="flex:1;min-width:240px">Nombres en planilla (separados por coma)<input id="ali"></label>
       <label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="act" checked> Activo</label>
+      <label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="emp-extras"> Autorizar horas extras por excepción</label>
       <button id="guardar">Guardar</button><button class="sec" id="nuevo">Limpiar</button>
     </div></div>
   <div class="card"><div class="scroll"><table><thead><tr><th>Legajo</th><th>Nombre</th><th>Puesto</th><th>Condición</th><th>Nombres en planilla</th><th class="c">Recargas</th><th></th></tr></thead><tbody>
-  ${emps.map((e) => `<tr class="${e.activo ? '' : 'anulado'}"><td>${esc(e.legajo ?? '—')}</td><td>${esc(e.nombre)}</td><td>${esc(puestoTexto(e.puesto))}</td>
+  ${emps.map((e) => `<tr class="${e.activo ? '' : 'anulado'}"><td>${esc(e.legajo ?? '—')}</td><td>${esc(e.nombre)}</td><td>${esc(puestoTexto(e.puesto))}${e.extras_autorizado?'<div class="chip">Extras autorizadas por excepción</div>':''}</td>
     <td>${e.condicion ? (e.condicion === 'FIJO' ? 'Permanente' : 'Temporario') : '<span class="chip err">falta</span>'}</td><td class="muted">${esc((e.alias || []).join(', '))}</td><td class="c">${e.recargas}</td>
     <td><button class="chico sec" data-ed="${e.id}">Editar</button> ${e.recargas ? '' : `<button class="chico peligro" data-del="${e.id}">Borrar</button>`}</td></tr>`).join('')}
   </tbody></table></div></div>`;
-  const limpiar = () => { ['eid', 'leg', 'nom', 'ali'].forEach((k) => { $('#' + k).value = ''; }); $('#con').value = ''; $('#pue').value = 'CHOFER'; $('#act').checked = true; $('#ftit').textContent = 'Nuevo empleado'; };
+  const limpiar = () => { ['eid', 'leg', 'nom', 'ali'].forEach((k) => { $('#' + k).value = ''; }); $('#con').value = ''; $('#pue').value = 'CHOFER'; $('#act').checked = true; $('#emp-extras').checked = false; $('#emp-sector').value = ''; $('#ftit').textContent = 'Nuevo empleado'; };
   $('#nuevo').onclick = limpiar;
   $('#importar-empleados').onclick = tryRun(async () => {
     const archivo = $('#importar-archivo').files[0];
@@ -465,8 +467,8 @@ async function vEmpleados() {
   $$('[data-ed]').forEach((b) => {
     b.onclick = () => {
       const e = emps.find((x) => x.id === Number(b.dataset.ed));
-      $('#eid').value = e.id; $('#leg').value = e.legajo ?? ''; $('#nom').value = e.nombre; $('#pue').value = e.puesto;
-      $('#con').value = e.condicion || ''; $('#ali').value = (e.alias || []).join(', '); $('#act').checked = e.activo;
+      $('#eid').value = e.id; $('#leg').value = e.legajo ?? ''; $('#nom').value = e.nombre; $('#pue').value = e.puesto; $('#emp-sector').value = e.sector || '';
+      $('#con').value = e.condicion || ''; $('#ali').value = (e.alias || []).join(', '); $('#act').checked = e.activo; $('#emp-extras').checked = e.extras_autorizado === true;
       $('#ftit').textContent = `Editando: ${e.nombre}`; window.scrollTo(0, 0);
     };
   });
@@ -477,7 +479,7 @@ async function vEmpleados() {
     });
   });
   $('#guardar').onclick = tryRun(async () => {
-    const body = { legajo: $('#leg').value, nombre: $('#nom').value, puesto: $('#pue').value, condicion: $('#con').value || null, alias: $('#ali').value, activo: $('#act').checked };
+    const body = { legajo: $('#leg').value, nombre: $('#nom').value, puesto: $('#pue').value, sector: $('#emp-sector').value, extras_autorizado: $('#emp-extras').checked, condicion: $('#con').value || null, alias: $('#ali').value, activo: $('#act').checked };
     const id = $('#eid').value;
     await api(id ? `/api/empleados/${id}` : '/api/empleados', { method: id ? 'PUT' : 'POST', body });
     toast('Empleado guardado'); await vEmpleados();

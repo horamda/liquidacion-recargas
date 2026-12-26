@@ -55,6 +55,22 @@ details summary{cursor:pointer;color:#1f3b57}
 .matriz-horas .matriz-sin-datos{color:#718096}
 .matriz-horas .matriz-diferencia-positiva{color:#16632a;font-weight:600}
 .matriz-horas .matriz-diferencia-negativa{color:#a3261b;font-weight:600}
+/* Encabezados y primeras tres columnas fijos en todas las vistas. */
+.tabla-scroll{max-height:65vh;overflow:auto;isolation:isolate}
+table.tabla-fija{border-collapse:separate;border-spacing:0}
+table.tabla-fija th{position:static}
+table.tabla-fija thead{position:sticky;top:0;z-index:4}
+table.tabla-fija thead th{background:#eef2f6}
+table.tabla-fija .columna-fija{position:sticky;left:var(--columna-izquierda);top:auto;z-index:2;background-color:#fff}
+table.tabla-fija th.columna-fija{background-color:#eef2f6}
+table.tabla-fija thead .columna-fija{z-index:5}
+table.tabla-fija .matriz-fin-semana{background-color:#e2eaf4}
+table.tabla-fija .matriz-revisar{background-color:#fff4d6}
+table.tabla-fija tr.total .columna-fija{background-color:#f7f9fb}
+@media print{
+ .tabla-scroll{max-height:none;overflow:visible}
+ table.tabla-fija thead,table.tabla-fija .columna-fija{position:static}
+}
 .calendario-mes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:16px 0;max-width:850px}
 .calendario-cabecera{text-align:center;color:#52677d;font-size:12px}
 #fcal-limite-label[hidden]{display:none}

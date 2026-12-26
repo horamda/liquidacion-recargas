@@ -36,8 +36,8 @@ async function importarEmpleados(empleados) {
         coincidencias[0].legajo = e.legajo;
         resumen.legajos_completados++;
       } else {
-        const { rows: [nuevo] } = await client.query(`INSERT INTO empleados(legajo,nombre,puesto,condicion,activo)
-          VALUES ($1,$2,$3,$4,$5) RETURNING *`, [e.legajo, e.nombre, e.puesto, e.condicion, e.activo]);
+        const { rows: [nuevo] } = await client.query(`INSERT INTO empleados(legajo,nombre,puesto,condicion,activo,sector)
+          VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`, [e.legajo, e.nombre, e.puesto, e.condicion, e.activo, e.sector]);
         existentes.push(nuevo); resumen.agregados++;
       }
     }

@@ -45,7 +45,7 @@ test('API: CRUD, cierre mensual y protección contra cambios', {skip: !process.e
    await pool.query("DELETE FROM extras_cierres WHERE mes='2098-12'");
    await pool.query("DELETE FROM extras_jornadas WHERE fecha BETWEEN '2098-12-01' AND '2098-12-31'");
    await pool.query("DELETE FROM extras_tarifas WHERE mes='2098-12'");
-   const {rows:[e]}=await pool.query('SELECT id FROM empleados LIMIT 1');
+   const {rows:[e]}=await pool.query("INSERT INTO empleados(nombre,puesto,activo) VALUES ('TEST EXTRAS','SUPERVISOR DE ALMACEN',true) RETURNING id");
    server=app.listen(0); await new Promise((resolve) => server.once('listening',resolve));
    const call=async (path,method='GET',body,status=200) => {
      const headers={'Content-Type':'application/json'};
