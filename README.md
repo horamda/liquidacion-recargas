@@ -57,6 +57,8 @@ Para probar sin conexión a internet se puede usar una copia local de la planill
 
 ## Consulta online de Fichaya
 
+La solapa «Tarifas» reúne las secciones «Recargas» y «Horas extras por puesto». Esta última permite crear, consultar, editar y eliminar el importe final por hora extra, por puesto y mes. Comparte las tarifas con la carga manual y las asignaciones al personal de Fichaya. Los meses cerrados no admiten modificaciones y las tarifas en uso por jornadas o personas no pueden eliminarse. Se permiten puestos libres (Chofer, Ayudante, Supervisor, etc.) y se conserva una tarifa por puesto y mes.
+
 En «Fechas de inicio por empleado» se pueden editar fechas manualmente o importar un CSV UTF-8 con columnas `legajo` y `fecha_inicio`, separado por coma o punto y coma. Acepta fechas `dd/mm/aaaa` o `aaaa-mm-dd`, desde el 01/12/2026. La importación muestra vista previa y rechaza legajos desconocidos, ambiguos o repetidos; solo actualiza las personas incluidas. Se vincula con los IDs de Fichaya del mes consultado, no con los IDs de empleados de recargas. Las fechas se guardan por empresa y empleado en `config` y rigen en todos los meses; borrar una fecha manual restablece el 01/12/2026. Los días anteriores aparecen fuera de período y no suman horas, extras ni importes estimados. No modifica la fecha de ingreso original de Fichaya.
 
 El calendario mensual permite seleccionar días no laborables, jornadas especiales con límite horario y jornadas habituales, con un motivo opcional. Se guarda junto con las reglas por empresa y mes. Los domingos siempre son no laborables. Las fechas 07/12, 25/12 y 31/12 de 2026 se incorporan como valores iniciales si no existe una lista guardada; los límites semanales ya configurados se conservan.

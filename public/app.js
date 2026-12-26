@@ -455,10 +455,16 @@ async function vEmpleados() {
 }
 
 // ================= Tarifas =================
+function cabeceraTarifas(tipo) {
+  return `<h2>Tarifas</h2><div class="tarifas-selector" role="navigation" aria-label="Tipo de tarifas">
+    <a href="#tarifas" ${tipo==='recargas'?'aria-current="page"':''}>Recargas</a>
+    <a href="#tarifas-extras" ${tipo==='extras'?'aria-current="page"':''}>Horas extras por puesto</a>
+  </div>`;
+}
 async function vTarifas() {
   const ts = await api('/api/tarifas');
   const [y, m] = CFG.hoy.split('-').map(Number);
-  main.innerHTML = `<h2>Tarifas de las recargas</h2>
+  main.innerHTML = `${cabeceraTarifas('recargas')}<h3>Tarifas de las recargas</h3>
   <div class="card"><h3 style="margin-top:0" id="ttit">Nueva tarifa</h3><div class="row">
     <input type="hidden" id="tid">
     <label>Mes<select id="tm">${MESES.map((n, i) => `<option value="${i + 1}" ${i + 1 === m ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
@@ -537,11 +543,12 @@ async function vConfig() {
 }
 
 // ================= Router =================
-const VISTAS = { 'recargas-anuales': vRecargasAnuales, 'horas-extras': vFichaya, 'horas-manuales': vHorasExtras, liquidacion: vLiquidacion, recargas: vRecargas, recibos: vRecibos, otros: vOtros, directos: vDirectos, informe: vInforme, empleados: vEmpleados, tarifas: vTarifas, anotaciones: vAnotaciones, config: vConfig };
+const VISTAS = { 'tarifas-extras': vTarifasExtras, 'recargas-anuales': vRecargasAnuales, 'horas-extras': vFichaya, 'horas-manuales': vHorasExtras, liquidacion: vLiquidacion, recargas: vRecargas, recibos: vRecibos, otros: vOtros, directos: vDirectos, informe: vInforme, empleados: vEmpleados, tarifas: vTarifas, anotaciones: vAnotaciones, config: vConfig };
 async function route() {
   vistaActual++;
   const k = (location.hash || '#liquidacion').slice(1);
-  $$('#nav a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + k));
+  const solapa = k === 'tarifas-extras' ? 'tarifas' : k;
+  $$('#nav a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + solapa));
   try {
     if (!CFG) CFG = await api('/api/config');
     await (VISTAS[k] || vLiquidacion)();

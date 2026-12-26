@@ -73,9 +73,14 @@ function registrar(app,h) {
  const base = '/api/horas-extras';
  app.get(base, h(async (req,res) => res.json(await informe(req.query.mes))));
  app.get(base+'/tarifas', h(async (req,res) => res.json((await pool.query('SELECT * FROM extras_tarifas WHERE mes=$1 ORDER BY tipo', [mesValido(req.query.mes)])).rows)));
+ app.get(base+'/tarifas/estado', h(async (req,res) => {
+   const mes=mesValido(req.query.mes);
+   const {rowCount}=await pool.query('SELECT mes FROM extras_cierres WHERE mes=$1',[mes]);
+   res.json({mes,cerrado:rowCount>0});
+ }));
  for (const method of ['post','put']) {
    app[method](base+'/tarifas'+(method === 'put' ? '/:id' : ''), h(async (req,res) => res.json(await escribir(async (c) => {
-     const b = req.body || {}, mes = mesValido(b.mes), tipo = String(b.tipo || '').trim().toUpperCase(), importe = Number(b.importe);
+     const b = req.body || {}, mes = mesValido(b.mes), tipo = String(b.tipo || '').trim().replace(/\s+/g,' ').toUpperCase(), importe = Number(b.importe);
      if (!tipo || tipo.length > 100) throw new Error('Ingresá un tipo de puesto de hasta 100 caracteres');
      if (!Number.isFinite(importe) || importe <= 0 || importe > 999999999 || Math.round(importe*100) === 0) throw new Error('Importe por hora extra inválido');
      await bloqueado(c,mes);
@@ -110,9 +115,14 @@ function registrar(app,h) {
  }
  for (const recurso of ['tarifas','jornadas']) app.delete(base+'/'+recurso+'/:id', h(async (req,res) => res.json(await escribir(async (c) => {
    const table = recurso === 'tarifas' ? 'extras_tarifas' : 'extras_jornadas';
-   const { rows: [old] } = await c.query(`SELECT * FROM ${table} WHERE id=$1`,[req.params.id]);
+   const { rows: [old] } = await c.query(`SELECT * FROM ${table} WHERE id=$1 FOR UPDATE`,[req.params.id]);
    if (!old) throw new Error('Registro inexistente');
    await bloqueado(c,old.mes || old.fecha.slice(0,7));
+   if(recurso==='tarifas') {
+     const {rows:[uso]}=await c.query(`SELECT EXISTS(SELECT 1 FROM extras_jornadas WHERE tarifa_id=$1)
+       OR EXISTS(SELECT 1 FROM extras_fichaya_tarifas WHERE tarifa_id=$1) AS usada`,[req.params.id]);
+     if(uso.usada) throw new Error('La tarifa está en uso por jornadas o empleados. Quitá sus asignaciones antes de eliminarla');
+   }
    await c.query(`DELETE FROM ${table} WHERE id=$1`,[req.params.id]); return { ok: true };
  }))));
  app.post(base+'/cerrar', h(async (req,res) => res.json(await escribir(async (c) => {
