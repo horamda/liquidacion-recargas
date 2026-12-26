@@ -5,6 +5,13 @@ const {calcularImportes} = require('../src/fichaya');
 const {informe, registrar} = require('../src/horas-extras');
 const {pool} = require('../src/db');
 
+test('jefe de almacén habilitado con tarifa propia, distinta de supervisor', () => {
+ const persona = {puesto:'Jefe de almacén'};
+ assert.equal(evaluar(persona,{tipo:'JEFE DE ALMACEN'}).tarifa_compatible,true);
+ assert.equal(evaluar(persona,{tipo:'SUPERVISOR DE ALMACEN'}).tarifa_compatible,false);
+ assert.equal(evaluar(persona).habilitado_pago,true);
+});
+
 test('gerente y variantes usan tarifa de gerente sin excepción', () => {
  for (const puesto of ['Gerente','GERENTE OPERACIONES','GERENTE DE OPERACIONES']) {
    assert.equal(evaluar({puesto},{tipo:'GERENTE'}).tarifa_compatible,true);
@@ -33,7 +40,7 @@ test('puestos habilitados; operario y supervisor genéricos requieren Almacén',
    assert.equal(categoria(puesto),null);
  }
  for (const puesto of ['Operario de almacén','Analista de logística','Supervisor de almacén']) assert.ok(categoria(puesto));
- for (const puesto of ['CHOFER','AYUDANTE','SUPERVISOR DE ENTREGAS','JEFE DE ALMACEN','MANTENIMIENTO','',null]) assert.equal(categoria(puesto,'ALMACEN'),null);
+ for (const puesto of ['CHOFER','AYUDANTE','SUPERVISOR DE ENTREGAS','JEFE DE OPERACIONES','MANTENIMIENTO','',null]) assert.equal(categoria(puesto,'ALMACEN'),null);
  assert.equal(evaluar({puesto:'ANALISTA DE LOGISTICA'},{tipo:'SUPERVISOR DE ALMACEN'}).tarifa_compatible,false);
 });
 

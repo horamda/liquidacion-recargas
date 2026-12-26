@@ -97,7 +97,7 @@ El informe y su impresi?n/PDF permiten elegir R (Real), S (Simulado) o AMBOS. AM
 
 ### Elegibilidad para pago de horas extras
 
-Cobran por puesto OPERARIO DE ALMACEN, ANALISTA DE LOGISTICA, SUPERVISOR DE ALMACEN y GERENTE (incluye GERENTE OPERACIONES y GERENTE DE OPERACIONES). Los puestos genéricos OPERARIO INTERNO (PICKEROS), OPERARIO INTERNO, OPERARIO y SUPERVISOR/A o SUPERVISOR requieren sector ALMACEN. No se incluyen automáticamente jefes, choferes, ayudantes ni otros puestos.
+Cobran por puesto OPERARIO DE ALMACEN, ANALISTA DE LOGISTICA, SUPERVISOR DE ALMACEN, JEFE DE ALMACEN y GERENTE (incluye GERENTE OPERACIONES y GERENTE DE OPERACIONES). Los puestos genéricos OPERARIO INTERNO (PICKEROS), OPERARIO INTERNO, OPERARIO y SUPERVISOR/A o SUPERVISOR requieren sector ALMACEN. No se incluyen automáticamente otros jefes, choferes, ayudantes ni otros puestos.
 
 Fichaya aporta el sector y se vincula el puesto del padrón local por legajo único (no por nombre ni ID). Legajos ausentes o ambiguos quedan sin habilitar. Para carga manual, completar el nuevo campo Sector en Empleados; los registros anteriores quedan sin sector hasta su revisión. Las nuevas importaciones conservan el sector del archivo.
 

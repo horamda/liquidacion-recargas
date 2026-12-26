@@ -428,7 +428,7 @@ async function vEmpleados() {
     ${sinv.map((s, i) => `<tr><td><b>${esc(s.nombre)}</b></td><td class="c">${s.cant}</td><td>${fecha(s.desde)} – ${fecha(s.hasta)}</td>
     <td><select id="v${i}"><option value="">— elegir —</option>${opts}</select> <button class="chico" data-vin="${i}" data-nombre="${esc(s.nombre)}">Vincular</button></td></tr>`).join('')}
     </tbody></table></div>` : ''}
-  <div class="card"><h3 style="margin-top:0" id="ftit">Nuevo empleado</h3><p class="muted">Gerente, operarios de almacén, analista de logística y supervisor de almacén cobran por puesto. Para otra persona, marcá la autorización excepcional y cargá en Tarifas el importe mensual de su puesto. Desmarcarla vuelve a aplicar la regla por puesto.</p>
+  <div class="card"><h3 style="margin-top:0" id="ftit">Nuevo empleado</h3><p class="muted">Gerente, operarios de almacén, analista de logística, supervisor de almacén y jefe de almacén cobran por puesto. Para otra persona, marcá la autorización excepcional y cargá en Tarifas el importe mensual de su puesto. Desmarcarla vuelve a aplicar la regla por puesto.</p>
     <div class="row">
       <input type="hidden" id="eid">
       <label>Legajo<input type="number" id="leg" style="width:90px"></label>

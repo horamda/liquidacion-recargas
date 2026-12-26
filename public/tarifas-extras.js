@@ -3,10 +3,10 @@ async function vTarifasExtras() {
  const base='/api/horas-extras/tarifas';
  let tarifas=[], cerrado=true, solicitud=0, mesCargado='';
  main.innerHTML=`${cabeceraTarifas('extras')}<h3>Tarifas de horas extras por puesto</h3>
- <p>Cobran extras el gerente, operarios de almacén, analista de logística y supervisor de almacén. Podés habilitar otras personas en <a href="#empleados">Empleados</a> con "Autorizar horas extras por excepción". Cada persona necesita una tarifa mensual de su puesto.</p>
+ <p>Cobran extras el gerente, operarios de almacén, analista de logística, supervisor de almacén y jefe de almacén. Podés habilitar otras personas en <a href="#empleados">Empleados</a> con "Autorizar horas extras por excepción". Cada persona necesita una tarifa mensual de su puesto.</p>
  <div class="card row"><label>Mes de vigencia<input id="tex-mes" type="month" min="2000-01" max="2100-12" value="${CFG.hoy.slice(0,7)}"></label><button id="tex-ver" class="sec">Actualizar</button><span id="tex-estado" role="status"></span></div>
  <div class="card"><h3 id="tex-titulo">Nueva tarifa</h3><form id="tex-form" class="row"><input id="tex-id" type="hidden">
- <label>Puesto<input id="tex-puesto" list="tex-puestos" maxlength="100" required placeholder="Operario de almacén…"><datalist id="tex-puestos"><option value="OPERARIO DE ALMACEN"><option value="ANALISTA DE LOGISTICA"><option value="SUPERVISOR DE ALMACEN"><option value="GERENTE"></datalist></label>
+ <label>Puesto<input id="tex-puesto" list="tex-puestos" maxlength="100" required placeholder="Operario de almacén…"><datalist id="tex-puestos"><option value="OPERARIO DE ALMACEN"><option value="ANALISTA DE LOGISTICA"><option value="SUPERVISOR DE ALMACEN"><option value="GERENTE"><option value="JEFE DE ALMACEN"></datalist></label>
  <label>Importe por hora extra ($)<input id="tex-importe" type="number" min="0.01" max="999999999" step="0.01" required></label>
  <button id="tex-guardar" disabled>Crear tarifa</button><button id="tex-cancelar" type="button" class="sec">Cancelar edición</button></form>
  <p class="muted">Una tarifa por puesto y mes. Modificar el importe actualiza las estimaciones del mes abierto. Las tarifas usadas por jornadas o asignadas a personas no se pueden eliminar.</p></div>

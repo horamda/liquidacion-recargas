@@ -1,8 +1,9 @@
 const normalizar = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toUpperCase();
-const PUESTOS = ['OPERARIO DE ALMACEN','ANALISTA DE LOGISTICA','SUPERVISOR DE ALMACEN','GERENTE'];
+const PUESTOS = ['OPERARIO DE ALMACEN','ANALISTA DE LOGISTICA','SUPERVISOR DE ALMACEN','GERENTE','JEFE DE ALMACEN'];
 function categoria(puesto, sector = '') {
  const p = normalizar(puesto), almacen = normalizar(sector) === 'ALMACEN';
  if (['GERENTE','GERENTE OPERACIONES','GERENTE DE OPERACIONES'].includes(p)) return PUESTOS[3];
+ if (p === 'JEFE DE ALMACEN') return PUESTOS[4];
  if (p === 'ANALISTA DE LOGISTICA') return PUESTOS[1];
  if (p === 'OPERARIO DE ALMACEN' || (almacen && ['OPERARIO','OPERARIO INTERNO','OPERARIO INTERNO (PICKEROS)'].includes(p))) return PUESTOS[0];
  if (p === 'SUPERVISOR DE ALMACEN' || (almacen && ['SUPERVISOR','SUPERVISOR/A'].includes(p))) return PUESTOS[2];
