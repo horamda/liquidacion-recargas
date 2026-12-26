@@ -1,7 +1,7 @@
 const { pool } = require('./db');
 
 async function informeAnual(anio, validas = 'AMBOS', sucursalId = null, client = pool) {
-  if (!Number.isInteger(anio) || anio < 2026 || anio > 9998) throw new Error('Año inválido');
+  if (!Number.isInteger(anio) || anio < 2025 || anio > 2100) throw new Error('Año inválido');
   validas = String(validas).trim().toUpperCase();
   if (!['AMBOS', 'R', 'S'].includes(validas)) throw new Error('Filtro VALIDAS inválido');
   const sucursal = sucursalId == null || sucursalId === '' ? null : Number(sucursalId);
@@ -20,12 +20,11 @@ async function informeAnual(anio, validas = 'AMBOS', sucursalId = null, client =
      WHERE UPPER(TRIM(e.puesto)) IN ('CHOFER', 'AYUDANTE')
      ORDER BY CASE UPPER(TRIM(e.puesto)) WHEN 'CHOFER' THEN 0 ELSE 1 END,
               e.legajo NULLS LAST, e.nombre, e.id, c.mes`,
-    ['2026-12-01', `${anio + 1}-01-01`, validas, sucursal],
+    ['2025-01-01', `${anio + 1}-01-01`, validas, sucursal],
   );
   const empleados = new Map();
-  const periodos = Array.from({ length: (anio - 2026) * 12 + 1 }, (_, i) => {
-    const indice = 11 + i;
-    return { anio: 2026 + Math.floor(indice / 12), mes: indice % 12 + 1 };
+  const periodos = Array.from({ length: (anio - 2025 + 1) * 12 }, (_, i) => {
+    return { anio: 2025 + Math.floor(i / 12), mes: i % 12 + 1 };
   });
   const meses = Array(periodos.length).fill(0);
   for (const r of rows) {
@@ -35,7 +34,7 @@ async function informeAnual(anio, validas = 'AMBOS', sucursalId = null, client =
     if (r.mes == null) continue;
     const f = empleados.get(r.empleado_id);
     const cantidad = Number(r.cantidad);
-    const indice = (Number(r.anio) - 2026) * 12 + Number(r.mes) - 12;
+    const indice = (Number(r.anio) - 2025) * 12 + Number(r.mes) - 1;
     f.meses[indice] += cantidad;
     f.total += cantidad;
     meses[indice] += cantidad;

@@ -93,7 +93,8 @@ async function sincronizar() {
   const filas = parsearFilas(csv);
   return tx(async (client) => {
     const cfg = await getConfig(client);
-    const inicio = cfg.fecha_inicio;
+    // Importar historial para informes sin ampliar el período habilitado para pagos.
+    const inicio = cfg.fecha_inicio < '2025-01-01' ? cfg.fecha_inicio : '2025-01-01';
     const respetarPagado = cfg.respetar_pagado_planilla === 'true';
     const ignorados = new Set(String(cfg.nombres_ignorados || '').split(/[,;\n]/).map(normalizarNombre).filter(Boolean));
     const sucDef = Number(cfg.sucursal_por_defecto) || 1;

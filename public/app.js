@@ -334,30 +334,58 @@ async function vInforme() {
   await ver();
 }
 
+function compararRecargas(inf, base, comparado, mes = 0) {
+  const indices = (anio) => inf.periodos.map((p,i)=>p.anio===anio && (!mes || p.mes===mes)?i:-1).filter((i)=>i>=0);
+  const a=indices(base), b=indices(comparado);
+  const sumar=(valores,ids)=>ids.reduce((s,i)=>s+Number(valores[i] || 0),0);
+  const diferencia=(anterior,actual)=>({base:anterior,comparado:actual,diferencia:actual-anterior,porcentaje:anterior?(actual-anterior)*100/anterior:null});
+  return {
+    filas:inf.filas.map((f)=>({...f,...diferencia(sumar(f.meses,a),sumar(f.meses,b))})),
+    total:diferencia(sumar(inf.totales.meses,a),sumar(inf.totales.meses,b)),
+    meses:Array.from({length:12},(_,i)=>{
+      const obtener=(anio)=>inf.periodos.findIndex((p)=>p.anio===anio && p.mes===i+1);
+      return diferencia(Number(inf.totales.meses[obtener(base)] || 0),Number(inf.totales.meses[obtener(comparado)] || 0));
+    }),
+  };
+}
 async function vRecargasAnuales() {
-  const anio = Math.max(2027, Number(CFG.hoy.slice(0, 4)));
+  const anio = Math.max(2026, Number(CFG.hoy.slice(0, 4)));
   main.innerHTML = `<h2>Recargas mensuales por año</h2>
     <div class="card"><div class="row">
-      <label>Hasta el año<input type="number" id="anual-anio" min="2026" max="9998" step="1" value="${anio}"></label>
+      <label>Año base<input type="number" id="anual-base" min="2025" max="2100" step="1" value="${anio-1}"></label>
+      <label>Año a comparar<input type="number" id="anual-anio" min="2025" max="2100" step="1" value="${anio}"></label>
+      <label>Comparación por empleado<select id="anual-mes"><option value="0">Año completo</option>${MESES.map((m,i)=>`<option value="${i+1}">${m}</option>`).join('')}</select></label>
       <label>Sucursal<select id="anual-sucursal"><option value="">Todas las sucursales</option>${CFG.sucursales.map((s) => `<option value="${esc(s.id)}">${esc(s.nombre)}</option>`).join('')}</select></label>
       <label>VALIDAS<select id="anual-validas"><option value="AMBOS">Ambos</option><option value="R">R — Real</option><option value="S">S — Simulado</option></select></label>
       <button id="anual-ver" class="sec">Ver</button>
+      <button id="anual-sync" class="sec">Actualizar historial desde planilla</button>
     </div></div><div id="anual-resultado" class="card" aria-live="polite"></div>`;
   let solicitud = 0;
   const ver = async () => {
     const actual = ++solicitud;
     const y = Number($('#anual-anio').value);
+    const base = Number($('#anual-base').value), mesComparado=Number($('#anual-mes').value);
     const validas = $('#anual-validas').value;
     const sucursal = $('#anual-sucursal').value;
     const resultado = $('#anual-resultado');
     resultado.textContent = 'Cargando…';
     try {
-      if (!Number.isInteger(y) || y < 2026 || y > 9998) throw new Error('Ingresá un año desde 2026');
-      const inf = await api(`/api/recargas-anuales?anio=${y}&validas=${validas}&sucursal_id=${encodeURIComponent(sucursal)}`);
+      if ([y,base].some((n)=>!Number.isInteger(n) || n<2025 || n>2100)) throw new Error('Ingresá años entre 2025 y 2100');
+      const inf = await api(`/api/recargas-anuales?anio=${Math.max(y,base)}&validas=${validas}&sucursal_id=${encodeURIComponent(sucursal)}`);
       if (actual !== solicitud) return;
-      resultado.innerHTML = `<h3>Recargas desde DIC26 hasta DIC${String(inf.anio).slice(-2)}</h3>
+      const comparacion=compararRecargas(inf,base,y,mesComparado);
+      const signo=(n)=>`${n>0?'+':''}${n}`;
+      const porcentaje=(n)=>n===null?'—':`${n>0?'+':''}${n.toLocaleString('es-AR',{maximumFractionDigits:1})}%`;
+      const valores=(r)=>`<td class="n">${r.base}</td><td class="n">${r.comparado}</td><td class="n">${signo(r.diferencia)}</td><td class="n">${porcentaje(r.porcentaje)}</td>`;
+      resultado.innerHTML = `<h3>Comparación ${base} vs. ${y}</h3>
         <p><strong>Sucursal: ${inf.sucursal_id == null ? 'Todas las sucursales' : esc(sucNombre(inf.sucursal_id))}</strong></p>
-        <p class="muted">Cantidad de recargas por fecha de realización: chofer y ayudante, pagadas y pendientes, de la sucursal seleccionada. Solo personal logístico (choferes y ayudantes), con cero cuando no tiene recargas para este filtro. El informe comienza el 01/12/2026. No incluye registros eliminados ni personas sin vincular a un empleado.</p>
+        <p class="muted">Recargas por fecha de realización, pagadas y pendientes, desde el 01/01/2025. Solo choferes y ayudantes. Se excluyen registros eliminados y personas sin vincular. Los años en curso y meses futuros pueden estar incompletos; un cero indica que no hay registros cargados para ese filtro. Usá «Actualizar historial desde planilla» para traer el historial disponible.</p>
+        <h3>Totales por mes: mismo mes de ambos años</h3>
+        <div class="scroll"><table><thead><tr><th>Mes</th><th class="n">${base}</th><th class="n">${y}</th><th class="n">Diferencia</th><th class="n">Variación</th></tr></thead><tbody>${comparacion.meses.map((r,i)=>`<tr><th scope="row">${MESES[i]}</th>${valores(r)}</tr>`).join('')}</tbody></table></div>
+        <h3>Por empleado · ${mesComparado?MESES[mesComparado-1]:'Año completo'}</h3>
+        <div class="scroll"><table><thead><tr><th>Legajo</th><th>Empleado</th><th>Puesto</th><th class="n">${base}</th><th class="n">${y}</th><th class="n">Diferencia</th><th class="n">Variación</th></tr></thead><tbody>${comparacion.filas.map((f)=>`<tr><td>${esc(f.legajo ?? '')}</td><th scope="row">${esc(f.nombre)}</th><td>${esc(puestoTexto(f.puesto))}</td>${valores(f)}</tr>`).join('')}</tbody><tfoot><tr class="total"><th colspan="3" scope="row">TOTAL</th>${valores(comparacion.total)}</tr></tfoot></table></div>
+        <p class="muted">La variación porcentual se muestra como — cuando el año base tiene cero recargas.</p>
+        <h3>Detalle mensual desde ENE25 hasta DIC${String(inf.anio).slice(-2)}</h3>
         ${inf.filas.length ? `<div class="scroll"><table class="recargas-anuales"><thead><tr><th scope="col">Legajo</th><th scope="col">Empleado</th><th scope="col">Puesto</th>${inf.periodos.map((p) => `<th scope="col" class="c">${MESES[p.mes - 1].slice(0, 3).toUpperCase()}${String(p.anio).slice(-2)}</th>`).join('')}<th scope="col" class="c">Total acumulado</th></tr></thead>
         <tbody>${inf.filas.map((f) => `<tr><td>${esc(f.legajo ?? '')}</td><th scope="row">${esc(f.nombre)}</th><td>${esc(puestoTexto(f.puesto))}</td>${f.meses.map((n) => `<td class="c">${n}</td>`).join('')}<td class="c"><b>${f.total}</b></td></tr>`).join('')}</tbody>
         <tfoot><tr class="total"><th scope="row" colspan="3">TOTAL</th>${inf.totales.meses.map((n) => `<td class="c">${n}</td>`).join('')}<td class="c">${inf.totales.total}</td></tr></tfoot></table></div>` : '<p>No hay empleados logísticos registrados.</p>'}`;
@@ -369,8 +397,18 @@ async function vRecargasAnuales() {
   };
   $('#anual-ver').onclick = tryRun(ver);
   $('#anual-anio').onchange = tryRun(ver);
+  $('#anual-base').onchange = tryRun(ver);
+  $('#anual-mes').onchange = tryRun(ver);
   $('#anual-validas').onchange = tryRun(ver);
   $('#anual-sucursal').onchange = tryRun(ver);
+  $('#anual-sync').onclick=tryRun(async()=>{
+    const boton=$('#anual-sync');boton.disabled=true;
+    try {
+      const r=await api('/api/sincronizar',{method:'POST'});
+      toast(`Historial actualizado: ${r.consideradas} recargas consideradas, ${r.nuevas} nuevas`);
+      await ver();
+    } finally {boton.disabled=false;}
+  });
   await ver();
 }
 

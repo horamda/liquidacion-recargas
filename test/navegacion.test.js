@@ -20,6 +20,20 @@ function entorno() {
   return {contexto,avisos,responder: (data) => responder({ok:true,json:async()=>data})};
 }
 
+test('compara años y el mismo mes sin mezclar períodos y evita porcentaje con base cero',()=>{
+ const {contexto}=entorno();
+ const meses=Array(24).fill(0);meses[0]=10;meses[11]=5;meses[12]=15;meses[13]=4;meses[23]=3;
+ contexto.inf={periodos:Array.from({length:24},(_,i)=>({anio:2025+Math.floor(i/12),mes:i%12+1})),filas:[{empleado_id:1,meses}],totales:{meses}};
+ const anual=vm.runInContext('compararRecargas(inf,2025,2026)',contexto);
+ assert.equal(anual.total.base,15);assert.equal(anual.total.comparado,22);assert.equal(anual.total.diferencia,7);
+ assert.equal(anual.meses[0].porcentaje,50);
+ assert.equal(anual.meses[1].porcentaje,null);
+ assert.equal(anual.meses[11].diferencia,-2);
+ const diciembre=vm.runInContext('compararRecargas(inf,2025,2026,12)',contexto);
+ assert.equal(diciembre.filas[0].base,5);assert.equal(diciembre.filas[0].comparado,3);
+ assert.equal(diciembre.total.porcentaje,-40);
+});
+
 test('la respuesta de otra solapa no toca el DOM ni genera un aviso',async()=>{
   const e=entorno();
   const tarea=vm.runInContext("tryRun(async()=>{await api('/api/recargas'); throw Error('No debe continuar');})()",e.contexto);
