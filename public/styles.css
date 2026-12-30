@@ -1,10 +1,16 @@
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#f3f5f8;color:#1c2430;font-size:14px}
-header{background:#1f3b57;color:#fff;padding:10px 18px 0}
+header{background:#1f3b57;color:#fff;padding:10px 18px 12px}
 header h1{margin:0 0 8px;font-size:19px;font-weight:600}
-nav{display:flex;flex-wrap:wrap;gap:2px}
-nav a{color:#cfe0f0;text-decoration:none;padding:8px 12px;border-radius:6px 6px 0 0}
-nav a.on{background:#f3f5f8;color:#1f3b57;font-weight:600}
+a[href]{display:inline-flex;align-items:center;justify-content:center;gap:6px;max-width:100%;padding:7px 14px;border:1px solid #1f3b57;border-radius:5px;background:#fff;color:#1f3b57;font:inherit;line-height:1.4;text-align:center;text-decoration:none;vertical-align:middle;overflow-wrap:anywhere;cursor:pointer}
+a[href]:hover{background:#e8eef5}
+a[href]:focus-visible{outline:3px solid #3478a6;outline-offset:3px}
+nav{display:flex;flex-wrap:wrap;gap:6px}
+nav a[href]{color:#fff;background:#294b6c;border-color:#6c879f;padding:8px 12px}
+nav a[href]:hover{background:#365d80}
+nav a.on,nav a.on:hover{background:#f3f5f8;color:#1f3b57;border-color:#f3f5f8;font-weight:600}
+nav a[href]:focus-visible{outline-color:#fff}
+main p a[href]{margin:3px 2px}
 main{padding:18px;max-width:1300px;margin:0 auto}
 h2{font-size:18px;margin:0 0 12px}
 h3{font-size:15px;margin:18px 0 8px}
