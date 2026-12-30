@@ -42,6 +42,14 @@ test('importa Operaciones y Almacén sin duplicar ni sobrescribir empleados', { 
     const { rows: [editado] } = await pool.query('SELECT * FROM empleados WHERE id=$1', [martin.id]);
     assert.equal(editado.nombre, 'NOMBRE EDITADO');
     assert.equal(editado.activo, false);
+    // Las cargas manuales posteriores aceptan altas y preservan las correcciones.
+    const alta = { ...fuente[0], legajo: 999999, nombre: 'NUEVO EMPLEADO DE PRUEBA' };
+    const manual = await importarEmpleados([...fuente, alta], { unaVez: false });
+    assert.equal(manual.agregados, 1);
+    assert.equal((await importarEmpleados([...fuente, alta], { unaVez: false })).agregados, 0);
+    const { rows: [preservado] } = await pool.query('SELECT * FROM empleados WHERE id=$1', [martin.id]);
+    assert.equal(preservado.nombre, 'NOMBRE EDITADO');
+    assert.equal(preservado.activo, false);
     const { app } = require('../src/server');
     const server = app.listen(0, '127.0.0.1');
     await new Promise((resolve) => server.once('listening', resolve));

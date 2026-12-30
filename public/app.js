@@ -26,8 +26,8 @@ async function api(url, opts = {}) {
   const vista = vistaActual, hash = location.hash;
   const res = await fetch(url, {
     method: opts.method || (opts.body ? 'POST' : 'GET'),
-    headers: opts.body ? { 'Content-Type': 'application/json' } : {},
-    body: opts.body ? JSON.stringify(opts.body) : undefined,
+    headers: opts.headers || (opts.body ? { 'Content-Type': 'application/json' } : {}),
+    body: opts.rawBody || (opts.body ? JSON.stringify(opts.body) : undefined),
   });
   const data = await res.json().catch(() => ({}));
   // Una respuesta de la solapa anterior no debe modificar la pantalla actual.
@@ -418,8 +418,8 @@ async function vEmpleados() {
   const opts = emps.map((e) => `<option value="${e.id}">${esc(e.nombre)}${e.legajo ? ' (' + e.legajo + ')' : ''}</option>`).join('');
   main.innerHTML = `<h2>Empleados</h2>
   <div class="card"><h3 style="margin-top:0">Importar Operaciones y Almacén</h3>
-    <p class="muted">Seleccioná el archivo preparado del Excel. Se agregan los faltantes y se completan legajos, conservando los datos de empleados existentes.</p>
-    <div class="row"><input type="file" id="importar-archivo" accept=".json,application/json"><button id="importar-empleados" class="sec">Importar empleados</button></div>
+    <p class="muted">Seleccioná el Excel (.xlsx) de Fichaya o un JSON preparado. Solo se importan Operaciones y Almacén. Se agregan los faltantes y se completan legajos, conservando los datos de empleados existentes. En Excel, activo/eventual se consideran activos e inactivo/suspendido, inactivos.</p>
+    <div class="row"><input type="file" id="importar-archivo" accept=".xlsx,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><button id="importar-empleados" class="sec">Importar empleados</button></div>
     <p id="importar-resultado" role="status"></p>
   </div>
   ${sinv.length ? `<div class="card"><h3 style="margin-top:0">Nombres de la planilla sin vincular</h3>
@@ -450,14 +450,24 @@ async function vEmpleados() {
   $('#nuevo').onclick = limpiar;
   $('#importar-empleados').onclick = tryRun(async () => {
     const archivo = $('#importar-archivo').files[0];
-    if (!archivo) throw new Error('Seleccioná el archivo JSON preparado');
-    if (archivo.size > 900000) throw new Error('El archivo es demasiado grande');
-    let empleados;
-    try { empleados = JSON.parse(await archivo.text()); } catch { throw new Error('El archivo no es un JSON válido'); }
-    if (!Array.isArray(empleados) || !empleados.length) throw new Error('El archivo no contiene empleados');
-    if (!window.confirm(`¿Importar ${empleados.length} empleados de Operaciones y Almacén? Se conservarán los registros existentes.`)) return;
+    if (!archivo) throw new Error('Seleccioná un Excel (.xlsx) de Fichaya o un JSON');
+    const excel = /\.xlsx$/i.test(archivo.name);
+    if (!excel && !/\.json$/i.test(archivo.name)) throw new Error('Formato no admitido: usá .xlsx o .json');
+    if (archivo.size > (excel ? 5 * 1024 * 1024 : 900000)) throw new Error('El archivo es demasiado grande');
     const b = $('#importar-empleados'); b.disabled = true;
     try {
+      let empleados, excluidos = 0;
+      if (excel) {
+        const lectura = await api('/api/empleados/leer-excel', {
+          method: 'POST', rawBody: archivo,
+          headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+        });
+        empleados = lectura.empleados; excluidos = lectura.excluidos;
+      } else {
+        try { empleados = JSON.parse(await archivo.text()); } catch { throw new Error('El archivo no es un JSON válido'); }
+      }
+      if (!Array.isArray(empleados) || !empleados.length) throw new Error('El archivo no contiene empleados de Operaciones y Almacén');
+      if (!window.confirm(`¿Importar ${empleados.length} empleados de Operaciones y Almacén? Se conservarán los registros existentes.${excluidos ? ` Se excluyen ${excluidos} empleados de otros sectores.` : ''}`)) return;
       const r = await api('/api/empleados/importar', { body: { empleados } });
       await vEmpleados();
       $('#importar-resultado').textContent = r.omitida ? 'Esta importación ya fue realizada.' :

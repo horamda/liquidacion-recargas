@@ -37,6 +37,7 @@ app.use((req, res, next) => {
 });
 
 app.use('/api/anotaciones', express.json({ limit: '36mb' }));
+app.use('/api/empleados/leer-excel', express.raw({ type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', limit: '5mb' }));
 app.use(express.json({ limit: '1mb' }));
 app.use((err, req, res, next) => {
   if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Los archivos superan el tamaño permitido' });
@@ -110,8 +111,14 @@ app.get('/api/empleados', h(async (req, res) => {
     FROM empleados e ORDER BY e.activo DESC, e.nombre`);
   res.json(rows);
 }));
+app.post('/api/empleados/leer-excel', h(async (req, res) => {
+  if (!Buffer.isBuffer(req.body)) throw new Error('Seleccioná un archivo Excel .xlsx');
+  const resultado = await require('./empleados-excel').leerEmpleadosExcel(req.body);
+  require('./importar-empleados').validarEmpleados(resultado.empleados);
+  res.json(resultado);
+}));
 app.post('/api/empleados/importar', h(async (req, res) => {
-  const resultado = await require('./importar-empleados').importarEmpleados(req.body?.empleados);
+  const resultado = await require('./importar-empleados').importarEmpleados(req.body?.empleados, { unaVez: false });
   await planilla.revincular();
   res.json(resultado);
 }));

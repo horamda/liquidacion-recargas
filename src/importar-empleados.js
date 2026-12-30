@@ -7,20 +7,25 @@ const COINCIDENCIAS = new Map([
 ]);
 const CLAVE = 'importacion_empleados_20261205_operaciones_almacen';
 
-async function importarEmpleados(empleados) {
+function validarEmpleados(empleados) {
   if (!Array.isArray(empleados) || !empleados.length || empleados.length > 1000) throw new Error('Archivo de empleados inválido');
   const legajos = new Set();
   for (const e of empleados) {
+    if (!e || typeof e !== 'object') throw new Error('Empleado inválido');
     if (!Number.isInteger(e.legajo) || e.legajo <= 0 || legajos.has(e.legajo)) throw new Error('Legajo inválido o duplicado en el archivo');
     legajos.add(e.legajo);
     if (typeof e.nombre !== 'string' || !e.nombre.trim() || e.nombre.length > 200 || typeof e.puesto !== 'string' || !e.puesto.trim() || e.puesto.length > 100) throw new Error('Nombre o puesto inválido');
     if (![null, 'FIJO', 'TEMPORARIO'].includes(e.condicion) || typeof e.activo !== 'boolean') throw new Error('Condición o estado inválido');
     if (!['OPERACIONES', 'ALMACEN'].includes(e.sector)) throw new Error('Sector fuera del alcance de la importación');
   }
+}
+
+async function importarEmpleados(empleados, { unaVez = true } = {}) {
+  validarEmpleados(empleados);
   return tx(async (client) => {
     await client.query('LOCK TABLE empleados IN SHARE ROW EXCLUSIVE MODE');
     const { rowCount } = await client.query('SELECT 1 FROM config WHERE clave=$1', [CLAVE]);
-    if (rowCount) return { omitida: true };
+    if (unaVez && rowCount) return { omitida: true };
     const { rows: existentes } = await client.query('SELECT * FROM empleados');
     const resumen = { agregados: 0, legajos_completados: 0, existentes: 0, conflictos: [] };
     for (const e of empleados) {
@@ -42,9 +47,9 @@ async function importarEmpleados(empleados) {
       }
     }
     // Se ejecuta una sola vez: futuros reinicios respetan las ediciones del usuario.
-    await client.query('INSERT INTO config(clave,valor) VALUES ($1,$2)', [CLAVE, JSON.stringify(resumen)]);
+    if (unaVez) await client.query('INSERT INTO config(clave,valor) VALUES ($1,$2)', [CLAVE, JSON.stringify(resumen)]);
     return resumen;
   });
 }
 
-module.exports = { importarEmpleados };
+module.exports = { importarEmpleados, validarEmpleados };
