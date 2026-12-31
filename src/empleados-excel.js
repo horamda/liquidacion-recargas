@@ -25,6 +25,10 @@ async function leerEmpleadosExcel(buffer) {
     if (required.every((key) => !get(key))) continue;
     const sector = normalizar(get('SECTOR_NOMBRE'));
     if (!['OPERACIONES', 'ALMACEN'].includes(sector)) { excluidos++; continue; }
+    const legajo = Number(get('LEGAJO'));
+    const nombre = `${get('APELLIDO')}, ${get('NOMBRE')}`.toUpperCase();
+    if (!get('LEGAJO')) throw new Error(`Fila ${i}: ${nombre} no tiene legajo. Completalo en Fichaya y volvé a exportar el Excel. No se importó ningún empleado.`);
+    if (!Number.isInteger(legajo) || legajo <= 0) throw new Error(`Fila ${i}: ${nombre} tiene un legajo inválido. Debe ser un número entero positivo. No se importó ningún empleado.`);
     const condicion = { EFECTIVO: 'FIJO', FIJO: 'FIJO', PERMANENTE: 'FIJO', TEMPORAL: 'TEMPORARIO', TEMPORARIO: 'TEMPORARIO', OTRO: null, '': null };
     const estados = { ACTIVO: true, EVENTUAL: true, INACTIVO: false, SUSPENDIDO: false };
     const contrato = normalizar(get('TIPO_CONTRATO'));
@@ -33,8 +37,8 @@ async function leerEmpleadosExcel(buffer) {
     if (!Object.hasOwn(estados, estado)) throw new Error(`Fila ${i}: estado desconocido`);
     if (!get('APELLIDO') || !get('NOMBRE')) throw new Error(`Fila ${i}: falta apellido o nombre`);
     empleados.push({
-      legajo: Number(get('LEGAJO')),
-      nombre: `${get('APELLIDO')}, ${get('NOMBRE')}`.toUpperCase(),
+      legajo,
+      nombre,
       puesto: get('PUESTO_NOMBRE').toUpperCase(),
       condicion: condicion[contrato], activo: estados[estado], sector,
     });

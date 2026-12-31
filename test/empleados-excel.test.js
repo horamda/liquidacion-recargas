@@ -47,3 +47,12 @@ test('conserva compatibilidad con el JSON preparado', () => {
   const empleados = require('../src/data/empleados-20261205.json');
   assert.doesNotThrow(() => validarEmpleados(empleados));
 });
+
+test('identifica al empleado y la fila cuando falta el legajo o es inválido', async () => {
+  for (const legajo of ['', 0, -1, 'ABC', 1.5]) {
+    await assert.rejects(
+      leerEmpleadosExcel(await archivo([[legajo, 'APELLIDO DE PRUEBA', 'NOMBRE', 'temporal', 'activo', 'OPERACIONES', 'CHOFER']])),
+      (e) => /Fila 4: APELLIDO DE PRUEBA, NOMBRE/.test(e.message) && /legajo/.test(e.message) && /No se importó ningún empleado/.test(e.message),
+    );
+  }
+});
