@@ -17,7 +17,7 @@ async function informeAnual(anio, validas = 'AMBOS', sucursalId = null, client =
          AND ($4::int IS NULL OR r.sucursal_id = $4)
        GROUP BY p.empleado_id, EXTRACT(YEAR FROM r.fecha), EXTRACT(MONTH FROM r.fecha)
      ) c ON c.empleado_id = e.id
-     WHERE UPPER(TRIM(e.puesto)) IN ('CHOFER', 'AYUDANTE')
+     WHERE UPPER(TRIM(e.puesto)) IN ('CHOFER', 'AYUDANTE') OR c.empleado_id IS NOT NULL
      ORDER BY CASE UPPER(TRIM(e.puesto)) WHEN 'CHOFER' THEN 0 ELSE 1 END,
               e.legajo NULLS LAST, e.nombre, e.id, c.mes`,
     ['2025-01-01', `${anio + 1}-01-01`, validas, sucursal],

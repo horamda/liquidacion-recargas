@@ -98,7 +98,7 @@ function validarEmpleado(b) {
       .map((a) => String(a).trim().toUpperCase()).filter(Boolean),
   };
   if (e.extras_autorizado !== null && typeof e.extras_autorizado !== 'boolean') throw new Error('La autorizacion de extras debe ser verdadera o falsa');
-  if (e.sector !== null && !['','ALMACEN','OPERACIONES','LOGISTICA'].includes(e.sector)) throw new Error('Sector invalido');
+  if (e.sector !== null && !['','ALMACEN','OPERACIONES','LOGISTICA','VENTAS','OTROS'].includes(e.sector)) throw new Error('Sector invalido');
   if (!e.nombre) throw new Error('Falta el nombre');
   if (e.legajo !== null && !Number.isInteger(e.legajo)) throw new Error('Legajo inválido');
   if (!e.puesto || e.puesto.length > 100) throw new Error('Ingresá un puesto de hasta 100 caracteres');

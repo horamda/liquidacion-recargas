@@ -68,10 +68,11 @@ test('informe anual vacío y validación antes de consultar', async () => {
 });
 
 
-test('historial comienza en enero de 2025 y limita el padrón a choferes y ayudantes', async () => {
+test('historial incluye choferes, ayudantes y personal de otros puestos con recargas', async () => {
   const client = { query: async (sql, args) => {
     assert.deepEqual(args, ['2025-01-01', '2027-01-01', 'AMBOS', null]);
     assert.match(sql, /WHERE UPPER\(TRIM\(e\.puesto\)\) IN \('CHOFER', 'AYUDANTE'\)/);
+    assert.match(sql, /OR c\.empleado_id IS NOT NULL/);
     return { rows: [{ empleado_id: 1, nombre: 'Juan', anio: 2026, mes: 12, cantidad: 5 }] };
   } };
   const inf = await informeAnual(2026, undefined, null, client);

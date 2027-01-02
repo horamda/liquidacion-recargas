@@ -379,7 +379,7 @@ async function vRecargasAnuales() {
       const valores=(r)=>`<td class="n">${r.base}</td><td class="n">${r.comparado}</td><td class="n">${signo(r.diferencia)}</td><td class="n">${porcentaje(r.porcentaje)}</td>`;
       resultado.innerHTML = `<h3>Comparación ${base} vs. ${y}</h3>
         <p><strong>Sucursal: ${inf.sucursal_id == null ? 'Todas las sucursales' : esc(sucNombre(inf.sucursal_id))}</strong></p>
-        <p class="muted">Recargas por fecha de realización, pagadas y pendientes, desde el 01/01/2025. Solo choferes y ayudantes. Se excluyen registros eliminados y personas sin vincular. Los años en curso y meses futuros pueden estar incompletos; un cero indica que no hay registros cargados para ese filtro. Usá «Actualizar historial desde planilla» para traer el historial disponible.</p>
+        <p class="muted">Recargas por fecha de realización, pagadas y pendientes, desde el 01/01/2025. Incluye choferes, ayudantes y personal de otros puestos con recargas. Se excluyen registros eliminados y personas sin vincular. Los años en curso y meses futuros pueden estar incompletos; un cero indica que no hay registros cargados para ese filtro. Usá «Actualizar historial desde planilla» para traer el historial disponible.</p>
         <h3>Totales por mes: mismo mes de ambos años</h3>
         <div class="scroll"><table><thead><tr><th>Mes</th><th class="n">${base}</th><th class="n">${y}</th><th class="n">Diferencia</th><th class="n">Variación</th></tr></thead><tbody>${comparacion.meses.map((r,i)=>`<tr><th scope="row">${MESES[i]}</th>${valores(r)}</tr>`).join('')}</tbody></table></div>
         <h3>Por empleado · ${mesComparado?MESES[mesComparado-1]:'Año completo'}</h3>
@@ -417,6 +417,10 @@ async function vEmpleados() {
   const [emps, sinv] = await Promise.all([api('/api/empleados'), api('/api/sin-vincular')]);
   const opts = emps.map((e) => `<option value="${e.id}">${esc(e.nombre)}${e.legajo ? ' (' + e.legajo + ')' : ''}</option>`).join('');
   main.innerHTML = `<h2>Empleados</h2>
+  <div class="card"><h3 style="margin-top:0">Recargas para personal de otros sectores</h3>
+    <p>Podés agregar personal de Ventas u otros sectores conservando su puesto real. Completá su condición Permanente/Temporario y el nombre con el que aparece en la planilla de reparto, o vinculalo desde los nombres sin vincular. La recarga se calcula como chofer o ayudante según la salida registrada en la planilla.</p>
+    <button id="nuevo-otro-sector" class="sec">Agregar personal de otro sector</button>
+  </div>
   <div class="card"><h3 style="margin-top:0">Importar Operaciones y Almacén</h3>
     <p class="muted">Seleccioná el Excel (.xlsx) de Fichaya o un JSON preparado. Solo se importan Operaciones y Almacén. Se agregan los faltantes y se completan legajos, conservando los datos de empleados existentes. En Excel, activo/eventual se consideran activos e inactivo/suspendido, inactivos.</p>
     <div class="row"><input type="file" id="importar-archivo" accept=".xlsx,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><button id="importar-empleados" class="sec">Importar empleados</button></div>
@@ -428,12 +432,12 @@ async function vEmpleados() {
     ${sinv.map((s, i) => `<tr><td><b>${esc(s.nombre)}</b></td><td class="c">${s.cant}</td><td>${fecha(s.desde)} – ${fecha(s.hasta)}</td>
     <td><select id="v${i}"><option value="">— elegir —</option>${opts}</select> <button class="chico" data-vin="${i}" data-nombre="${esc(s.nombre)}">Vincular</button></td></tr>`).join('')}
     </tbody></table></div>` : ''}
-  <div class="card"><h3 style="margin-top:0" id="ftit">Nuevo empleado</h3><p class="muted">Gerente, operarios de almacén, analista de logística, supervisor de almacén y jefe de almacén cobran por puesto. Para otra persona, marcá la autorización excepcional y cargá en Tarifas el importe mensual de su puesto. Desmarcarla vuelve a aplicar la regla por puesto.</p>
+  <div class="card"><h3 style="margin-top:0" id="ftit">Nuevo empleado</h3><p class="muted"><strong>Horas extras:</strong> Gerente, operarios de almacén, analista de logística, supervisor de almacén y jefe de almacén cobran por puesto. Para otra persona, marcá la autorización excepcional y cargá en Tarifas el importe mensual de su puesto. Desmarcarla vuelve a aplicar la regla por puesto.</p>
     <div class="row">
       <input type="hidden" id="eid">
       <label>Legajo<input type="number" id="leg" style="width:90px"></label>
       <label style="min-width:260px">Apellido, Nombre<input id="nom"></label>
-      <label>Sector<select id="emp-sector"><option value="">Sin definir</option><option value="ALMACEN">Almacén</option><option value="OPERACIONES">Operaciones</option><option value="LOGISTICA">Logística</option></select></label>
+      <label>Sector<select id="emp-sector"><option value="">Sin definir</option><option value="ALMACEN">Almacén</option><option value="OPERACIONES">Operaciones</option><option value="LOGISTICA">Logística</option><option value="VENTAS">Ventas</option><option value="OTROS">Otros sectores</option></select></label>
       <label>Puesto<input id="pue" list="puestos" maxlength="100" placeholder="Elegir o escribir puesto"><datalist id="puestos">${[...new Set(['CHOFER', 'AYUDANTE', ...emps.map((e) => e.puesto)])].sort().map((p) => `<option value="${esc(p)}"></option>`).join('')}</datalist></label>
       <label>Condición<select id="con"><option value="">— sin dato —</option><option value="FIJO">Permanente</option><option value="TEMPORARIO">Temporario</option></select></label>
       <label style="flex:1;min-width:240px">Nombres en planilla (separados por coma)<input id="ali"></label>
@@ -448,6 +452,14 @@ async function vEmpleados() {
   </tbody></table></div></div>`;
   const limpiar = () => { ['eid', 'leg', 'nom', 'ali'].forEach((k) => { $('#' + k).value = ''; }); $('#con').value = ''; $('#pue').value = 'CHOFER'; $('#act').checked = true; $('#emp-extras').checked = false; $('#emp-sector').value = ''; $('#ftit').textContent = 'Nuevo empleado'; };
   $('#nuevo').onclick = limpiar;
+  $('#nuevo-otro-sector').onclick = () => {
+    limpiar();
+    $('#emp-sector').value = 'OTROS';
+    $('#pue').value = '';
+    $('#ftit').textContent = 'Nuevo empleado de otro sector';
+    $('#ftit').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('#nom').focus({ preventScroll: true });
+  };
   $('#importar-empleados').onclick = tryRun(async () => {
     const archivo = $('#importar-archivo').files[0];
     if (!archivo) throw new Error('Seleccioná un Excel (.xlsx) de Fichaya o un JSON');
