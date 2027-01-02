@@ -167,6 +167,13 @@ async function informeMensual(anio, mes, validas = 'AMBOS') {
   if (!['R', 'S', 'AMBOS'].includes(validas)) throw new Error('Filtro VALIDAS inválido: elegí R, S o AMBOS');
   const desde = `${anio}-${String(mes).padStart(2, '0')}-01`;
   const hastaExcl = mes === 12 ? `${anio + 1}-01-01` : `${anio}-${String(mes + 1).padStart(2, '0')}-01`;
+  // Cada registro de recargas representa una salida, independientemente de su tripulación.
+  const { rows: [salidas] } = await pool.query(
+    `SELECT COUNT(*)::int AS salidas_camiones FROM recargas r
+     WHERE r.fecha >= $1 AND r.fecha < $2 AND NOT r.eliminada_en_planilla
+       AND ($3 = 'AMBOS' OR r.validas = $3)`,
+    [desde, hastaExcl, validas],
+  );
   const tarifa = await cargarTarifas();
   const { rows } = await pool.query(
     `SELECT p.rol, p.importe AS importe_liq, p.condicion AS condicion_liq, p.liquidacion_id, p.pagado_externo,
@@ -211,6 +218,7 @@ async function informeMensual(anio, mes, validas = 'AMBOS') {
     anio, mes, validas, filas: lista,
     tarifas: tarifasMes,
     totales: {
+      salidas_camiones: salidas.salidas_camiones,
       cant_chofer: sum('cant_chofer'), cant_ayudante: sum('cant_ayudante'),
       total_chofer: sum('total_chofer'), total_ayudante: sum('total_ayudante'), total: sum('total'),
       liquidado: sum('liquidado'), pendiente: sum('pendiente'), pagado_planilla: sum('pagado_planilla'),

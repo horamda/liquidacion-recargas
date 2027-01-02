@@ -73,9 +73,10 @@ function reciboHTML(r, copia) {
 }
 
 function informeHTML(inf) {
+  const monedaEntera = (n) => '$ ' + Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 0 });
   const t = inf.totales;
   const tarifas = inf.tarifas.length
-    ? inf.tarifas.map((x) => `<tr><td>${x.rol === 'CHOFER' ? 'Chofer' : 'Ayudante'}</td><td>${x.condicion === 'FIJO' ? 'Permanente' : 'Temporario'}</td><td class="n">${esc(moneda(x.importe))}</td></tr>`).join('')
+    ? inf.tarifas.map((x) => `<tr><td>${x.rol === 'CHOFER' ? 'Chofer' : 'Ayudante'}</td><td>${x.condicion === 'FIJO' ? 'Permanente' : 'Temporario'}</td><td class="n">${esc(monedaEntera(x.importe))}</td></tr>`).join('')
     : '<tr><td colspan="3"><i>Sin tarifas cargadas para este mes</i></td></tr>';
   const filas = inf.filas.map((f) => `<tr>
     <td class="c">${esc(f.legajo ?? '')}</td>
@@ -84,8 +85,8 @@ function informeHTML(inf) {
     <td class="c">${f.condicion ? (f.condicion === 'FIJO' ? 'P' : 'T') : '?'}</td>
     <td class="c">${f.cant_chofer || ''}</td>
     <td class="c">${f.cant_ayudante || ''}</td>
-    <td class="n">${esc(moneda(f.total))}</td>
-    <td class="n">${f.pendiente ? esc(moneda(f.pendiente)) : ''}</td>
+    <td class="n">${esc(monedaEntera(f.total))}</td>
+    <td class="n">${f.pendiente ? esc(monedaEntera(f.pendiente)) : ''}</td>
   </tr>`).join('');
   const titulo = `${MESES[inf.mes - 1]} ${inf.anio}`;
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Informe recargas ${esc(titulo)}</title>
@@ -105,16 +106,17 @@ function informeHTML(inf) {
 <div class="hoja">
 <h1>Recargas — ${esc(titulo)}</h1>
 <p>VALIDAS: ${esc(({R:'R — Real',S:'S — Simulado',AMBOS:'Ambos (incluye sin clasificación)'})[inf.validas || 'AMBOS'])}</p>
+<p><b>Salidas de camiones: ${t.salidas_camiones}</b><br><small>Una salida por fila vigente de la planilla, con el mes y VALIDAS seleccionados.</small></p>
 <table>
  <thead>
   <tr class="cab"><td colspan="4" class="c">${esc(titulo.toUpperCase())}</td><td class="c">${t.cant_chofer}</td><td class="c">${t.cant_ayudante}</td><td class="c">${t.cant_chofer + t.cant_ayudante}</td><td></td></tr>
   <tr><th>Legajo</th><th>Categ.</th><th>Apellido y nombre</th><th>P/T</th><th>Recargas chofer</th><th>Recargas ayudantes</th><th>Total</th><th>Pendiente</th></tr>
-  <tr><td colspan="4" class="n"><b>TOTAL</b></td><td class="n">${esc(moneda(t.total_chofer))}</td><td class="n">${esc(moneda(t.total_ayudante))}</td><td class="n"><b>${esc(moneda(t.total))}</b></td><td class="n">${esc(moneda(t.pendiente))}</td></tr>
+  <tr><td colspan="4" class="n"><b>TOTAL</b></td><td class="n">${esc(monedaEntera(t.total_chofer))}</td><td class="n">${esc(monedaEntera(t.total_ayudante))}</td><td class="n"><b>${esc(monedaEntera(t.total))}</b></td><td class="n">${esc(monedaEntera(t.pendiente))}</td></tr>
  </thead>
  <tbody>${filas || '<tr><td colspan="8" class="c"><i>Sin recargas en el mes</i></td></tr>'}</tbody>
 </table>
 <table class="tar"><thead><tr><th colspan="3">Tarifas de las recargas — ${esc(titulo)}</th></tr><tr><th>Tipo</th><th>Estado</th><th>Importe</th></tr></thead><tbody>${tarifas}</tbody></table>
-<p style="font-size:12px">Liquidado: ${esc(moneda(t.liquidado))} · Pagado según planilla (antes del sistema): ${esc(moneda(t.pagado_planilla))} · Pendiente: ${esc(moneda(t.pendiente))}</p>
+<p style="font-size:12px">Liquidado: ${esc(monedaEntera(t.liquidado))} · Pagado según planilla (antes del sistema): ${esc(monedaEntera(t.pagado_planilla))} · Pendiente: ${esc(monedaEntera(t.pendiente))}</p>
 ${inf.sin_vincular.length ? `<p class="aviso">Sin vincular a empleado (no suman): ${inf.sin_vincular.map((s) => `${esc(s.nombre)} (${s.cant})`).join(', ')}</p>` : ''}
 ${inf.filas.some((f) => f.sin_valorizar) ? '<p class="aviso">Hay recargas sin valorizar (falta condición o tarifa).</p>' : ''}
 </div></body></html>`;

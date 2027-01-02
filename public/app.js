@@ -305,6 +305,7 @@ async function vDirectos() {
 
 // ================= Informe mensual =================
 async function vInforme() {
+  const moneyEntero = (n) => '$ ' + Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 0 });
   const [y, m] = CFG.hoy.split('-').map(Number);
   main.innerHTML = `<h2>Informe mensual de recargas</h2>
   <div class="card"><div class="row">
@@ -318,14 +319,15 @@ async function vInforme() {
     const t = inf.totales;
     $('#inf').innerHTML = `
     <p>VALIDAS: <strong>${({R:'R — Real',S:'S — Simulado',AMBOS:'Ambos'})[inf.validas]}</strong>. Ambos incluye registros sin clasificación. Sincronizá la planilla para actualizar VALIDAS.</p>
-    <div class="kpis informe-kpis"><div><span>Total de recargas</span><b class="big">${Number(t.cant_chofer) + Number(t.cant_ayudante)}</b></div><div><span>Recargas chofer</span><b class="big">${t.cant_chofer}</b></div><div><span>Recargas ayudantes</span><b class="big">${t.cant_ayudante}</b></div>
-    <div><span>Total chofer</span><b>${money(t.total_chofer)}</b></div><div><span>Total ayudantes</span><b>${money(t.total_ayudante)}</b></div>
-    <div><span>TOTAL GENERAL</span><b class="big">${money(t.total)}</b></div><div><span>Pendiente</span><b>${money(t.pendiente)}</b></div></div>
+    <p class="muted">Cada fila vigente de la planilla cuenta como una salida, sin multiplicar por sus tripulantes. El conteo respeta el mes y VALIDAS seleccionados.</p>
+    <div class="kpis informe-kpis"><div><span>Salidas de camiones</span><b class="big">${t.salidas_camiones}</b></div><div><span>Total de recargas</span><b class="big">${Number(t.cant_chofer) + Number(t.cant_ayudante)}</b></div><div><span>Recargas chofer</span><b class="big">${t.cant_chofer}</b></div><div><span>Recargas ayudantes</span><b class="big">${t.cant_ayudante}</b></div>
+    <div><span>Total chofer</span><b>${moneyEntero(t.total_chofer)}</b></div><div><span>Total ayudantes</span><b>${moneyEntero(t.total_ayudante)}</b></div>
+    <div><span>TOTAL GENERAL</span><b class="big">${moneyEntero(t.total)}</b></div><div><span>Pendiente</span><b>${moneyEntero(t.pendiente)}</b></div></div>
     ${inf.sin_vincular.length ? `<div class="avisos">Sin vincular (no suman): ${inf.sin_vincular.map((s) => `${esc(s.nombre)} (${s.cant})`).join(', ')}</div>` : ''}
     <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Legajo</th><th>Categ.</th><th>Apellido y nombre</th><th>P/T</th><th class="c">Rec. chofer</th><th class="c">Rec. ayudante</th><th class="n">Total</th><th class="n">Liquidado</th><th class="n">Pendiente</th></tr></thead><tbody>
     ${inf.filas.map((f) => `<tr><td>${esc(f.legajo ?? '')}</td><td>${esc(puestoTexto(f.puesto))}</td><td>${esc(f.nombre)}</td><td>${f.condicion ? (f.condicion === 'FIJO' ? 'P' : 'T') : '?'}</td>
-      <td class="c">${f.cant_chofer || ''}</td><td class="c">${f.cant_ayudante || ''}</td><td class="n">${money(f.total)}</td><td class="n">${money(f.liquidado + f.pagado_planilla)}</td><td class="n">${f.pendiente ? money(f.pendiente) : ''}</td></tr>`).join('')}
-    <tr class="total"><td colspan="4">TOTAL</td><td class="c">${t.cant_chofer}</td><td class="c">${t.cant_ayudante}</td><td class="n">${money(t.total)}</td><td class="n">${money(t.liquidado + t.pagado_planilla)}</td><td class="n">${money(t.pendiente)}</td></tr>
+      <td class="c">${f.cant_chofer || ''}</td><td class="c">${f.cant_ayudante || ''}</td><td class="n">${moneyEntero(f.total)}</td><td class="n">${moneyEntero(f.liquidado + f.pagado_planilla)}</td><td class="n">${f.pendiente ? moneyEntero(f.pendiente) : ''}</td></tr>`).join('')}
+    <tr class="total"><td colspan="4">TOTAL</td><td class="c">${t.cant_chofer}</td><td class="c">${t.cant_ayudante}</td><td class="n">${moneyEntero(t.total)}</td><td class="n">${moneyEntero(t.liquidado + t.pagado_planilla)}</td><td class="n">${moneyEntero(t.pendiente)}</td></tr>
     </tbody></table></div>`;
   };
   $('#ver').onclick = tryRun(ver);
